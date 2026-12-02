@@ -46,6 +46,16 @@ The task progress light redraws with less work each frame.
   breathing, keeps the value and elapsed time, and never stalls. A later
   `progress touch` resumes the same task.
 
+### Improved
+
+- **Core work feedback stays visible.** Task progress is a built-in shell
+  function for scripts, long builds and AI agents, not an external status
+  add-on. Its quiet idle light is now on by default, so the same bar location
+  carries idle, running, waiting and completion states.
+- **Adjust brightness right from the bar.** The Quick settings brightness chip
+  is now a bar item and its scroll wheel changes brightness by the normal key
+  increment, without opening the sidebar.
+
 ## 0.45.0 — 2026-12-01
 
 Connect and disconnect your VPNs right from the bar's Network panel.
