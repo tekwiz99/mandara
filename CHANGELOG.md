@@ -6,6 +6,8 @@ About → What's new shows it too.
 
 ## Unreleased
 
+## 0.46.0 — 2026-12-02
+
 Updates now bring the login screen along with the shell.
 
 The progress board keeps active work when it needs to drop a task.
