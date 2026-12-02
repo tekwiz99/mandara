@@ -20,6 +20,16 @@ The progress board keeps active work when it needs to drop a task.
   When every task is active, a task waiting for the user is trimmed before a
   running one; an all-running board still drops the oldest task.
 
+The task progress chip keeps a quiet light in the bar between tasks.
+
+### Improved
+
+- **Task progress light.** The built-in progress chip uses one visual language:
+  a soft breathing light while a task runs, a dim row when idle (when
+  `show_when_idle` is on), and solid green or red cells for finished and failed
+  tasks. Cell size, spacing, breath period and brightness are settings in
+  Studio → Plugins → Task progress.
+
 ## 0.45.0 — 2026-12-01
 
 Connect and disconnect your VPNs right from the bar's Network panel.
