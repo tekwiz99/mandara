@@ -792,7 +792,7 @@ mod tests {
             .chain(["wallhaven", "dock", "cursors", "quick-settings", "power", "weather"])
             .map(|id| PluginManifest::builtin(id, id, "", None));
         let ix = PoolIndex::build(manifests, 1);
-        assert_eq!(ids(&ix, &(0..ix.entries.len()).collect::<Vec<_>>()), ["power", "weather"]);
+        assert_eq!(ids(&ix, &(0..ix.entries.len()).collect::<Vec<_>>()), ["power", "quick-settings", "weather"]);
     }
 
     #[test]
