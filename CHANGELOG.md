@@ -12,6 +12,14 @@ Updates now bring the login screen along with the shell.
 
 - **`mandara update apply` refreshes Mandara Login too.** When the login screen is already in use, the update installs its new binary there as well (asking for authorization once per version), so fixes take effect at the next login without a separate command. Fresh installs already set up Mandara Login as before.
 
+The progress board keeps active work when it needs to drop a task.
+
+### Fixed
+
+- **A full progress board no longer evicts active work before waiting tasks.**
+  When every task is active, a task waiting for the user is trimmed before a
+  running one; an all-running board still drops the oldest task.
+
 ## 0.45.0 — 2026-12-01
 
 Connect and disconnect your VPNs right from the bar's Network panel.
