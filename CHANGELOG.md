@@ -8,91 +8,37 @@ About → What's new shows it too.
 
 Updates now bring the login screen along with the shell.
 
-### Improved
-
-- **`mandara update apply` refreshes Mandara Login too.** When the login screen is already in use, the update installs its new binary there as well (asking for authorization once per version), so fixes take effect at the next login without a separate command. Fresh installs already set up Mandara Login as before.
-
 The progress board keeps active work when it needs to drop a task.
-
-### Fixed
-
-- **A full progress board no longer evicts active work before waiting tasks.**
-  When every task is active, a task waiting for the user is trimmed before a
-  running one; an all-running board still drops the oldest task.
 
 The task progress chip keeps a quiet light in the bar between tasks.
 
-### Improved
-
-- **Task progress light.** The built-in progress chip uses one visual language:
-  a soft breathing light while a task runs, a dim row when idle (when
-  `show_when_idle` is on), and solid green or red cells for finished and failed
-  tasks. Cell size, spacing, breath period and brightness are settings in
-  Studio → Plugins → Task progress.
-
 The task progress light redraws with less work each frame.
 
-### Improved
-
-- **Task progress redraws do less work.** The animated bar light reuses its
-  size and brightness settings and its gradient fills between frames instead
-  of reading and rebuilding them on every frame.
-- **Progress tasks can report activity without faking progress.** Scripts and
-  agents can call `mandara msg progress touch <id> [label]` to show they are
-  still working: the running light keeps animating and elapsed time keeps
-  counting, without a stall warning.
-- **Progress tasks can say they are waiting for the user.** `mandara msg
-  progress wait <id> [label]` holds the light steady amber instead of
-  breathing, keeps the value and elapsed time, and never stalls. A later
-  `progress touch` resumes the same task.
-
-### Improved
-
-- **Core work feedback stays visible.** Task progress is a built-in shell
-  function for scripts, long builds and AI agents, not an external status
-  add-on. Its quiet idle light is now on by default, so the same bar location
-  carries idle, running, waiting and completion states.
-- **Adjust brightness right from the bar.** The Quick settings brightness chip
-  is now a bar item and its scroll wheel changes brightness by the normal key
-  increment, without opening the sidebar.
-
-The brightness slider now reaches into a software dimming range below the
-hardware floor, and Niri workspace scrolling shows the wallpaper again
-instead of a grey backdrop.
+The brightness slider now reaches into a software dimming range below the hardware floor, and Niri workspace scrolling shows the wallpaper again instead of a grey backdrop.
 
 ### New
 
-- **Software dimming below the hardware brightness floor.** Turn on *Studio →
-  Displays → Software dimming* and the one brightness slider keeps working
-  past the backlight's lowest step: hardware stays at the floor and a soft
-  overlay supplies the rest. It also works on machines with no backlight,
-  dims the lock screen, and shows a *Software dimming* note whenever the
-  range is overlay-based.
+- **Software dimming below the hardware brightness floor.** Turn on *Studio → Displays → Software dimming* and the one brightness slider keeps working past the backlight's lowest step: hardware stays at the floor and a soft overlay supplies the rest. It also works on machines with no backlight, dims the lock screen, and shows a *Software dimming* note whenever the range is overlay-based.
 
 ### Improved
 
-- **Task progress tells PR hand-offs apart from user decisions.** A progress
-  task labelled `(waiting for PR)` now shows an "Awaiting PR" pill and a
-  steady accent light instead of the amber "Waiting" state, so finished work
-  waiting to be merged no longer reads as stalled.
+- **`mandara update apply` refreshes Mandara Login too.** When the login screen is already in use, the update installs its new binary there as well (asking for authorization once per version), so fixes take effect at the next login without a separate command. Fresh installs already set up Mandara Login as before.
+- **Task progress light.** The built-in progress chip uses one visual language: a soft breathing light while a task runs, a dim row when idle (when `show_when_idle` is on), and solid green or red cells for finished and failed tasks. Cell size, spacing, breath period and brightness are settings in Studio → Plugins → Task progress.
+- **Task progress redraws do less work.** The animated bar light reuses its size and brightness settings and its gradient fills between frames instead of reading and rebuilding them on every frame.
+- **Progress tasks can report activity without faking progress.** Scripts and agents can call `mandara msg progress touch <id> [label]` to show they are still working: the running light keeps animating and elapsed time keeps counting, without a stall warning.
+- **Progress tasks can say they are waiting for the user.** `mandara msg progress wait <id> [label]` holds the light steady amber instead of breathing, keeps the value and elapsed time, and never stalls. A later `progress touch` resumes the same task.
+- **Core work feedback stays visible.** Task progress is a built-in shell function for scripts, long builds and AI agents, not an external status add-on. Its quiet idle light is now on by default, so the same bar location carries idle, running, waiting and completion states.
+- **Adjust brightness right from the bar.** The Quick settings brightness chip is now a bar item and its scroll wheel changes brightness by the normal key increment, without opening the sidebar.
+- **Task progress tells PR hand-offs apart from user decisions.** A progress task labelled `(waiting for PR)` now shows an "Awaiting PR" pill and a steady accent light instead of the amber "Waiting" state, so finished work waiting to be merged no longer reads as stalled.
 
 ### Fixed
 
-- **The console stays dark around login, restart and shutdown.** Mandara's
-  login compositor, every Wayland and X11 session, and power actions keep the
-  login VT in graphics mode until the graphical display takes over. Refresh
-  the installed greeter to get the login part.
-- **The user-decision light wins over a pending PR.** The bar chip shows the
-  amber waiting light when both kinds of task are on the board.
-- **Software dimming stays accurate on machines without usable DDC/CI.** A
-  queued external-monitor request no longer counts as working hardware, and
-  the backlight's own read-back no longer overwrites the slider's request.
-- **The installer compares the compositor greetd actually runs.** A Niri or
-  Hyprland login is no longer judged against cage's command.
-- **Niri no longer shows a grey gap when scrolling workspaces.** Mandara keeps
-  a passive wallpaper copy in Niri's Overview backdrop, so workspace and tile
-  navigation show the wallpaper again instead of the default grey — without
-  taking desktop right-clicks away from the interactive wallpaper.
+- **A full progress board no longer evicts active work before waiting tasks.** When every task is active, a task waiting for the user is trimmed before a running one; an all-running board still drops the oldest task.
+- **The console stays dark around login, restart and shutdown.** Mandara's login compositor, every Wayland and X11 session, and power actions keep the login VT in graphics mode until the graphical display takes over. Refresh the installed greeter to get the login part.
+- **The user-decision light wins over a pending PR.** The bar chip shows the amber waiting light when both kinds of task are on the board.
+- **Software dimming stays accurate on machines without usable DDC/CI.** A queued external-monitor request no longer counts as working hardware, and the backlight's own read-back no longer overwrites the slider's request.
+- **The installer compares the compositor greetd actually runs.** A Niri or Hyprland login is no longer judged against cage's command.
+- **Niri no longer shows a grey gap when scrolling workspaces.** Mandara keeps a passive wallpaper copy in Niri's Overview backdrop, so workspace and tile navigation show the wallpaper again instead of the default grey — without taking desktop right-clicks away from the interactive wallpaper.
 
 ## 0.45.0 — 2026-12-01
 
