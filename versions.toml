@@ -4,8 +4,8 @@
 
 [mandara-app]
 kind = "binary"
-version = "0.46.0"
-hash = "4c54b883c0bbecd475dc674fe15338f8"
+version = "0.46.1"
+hash = "850ec65ac2a223a26b2b7e1aedb4e95d"
 
 [mandara-compositor]
 kind = "library"
@@ -59,8 +59,8 @@ hash = "7a884b9b9fcb571bcc4d0cef5f693ce0"
 
 [mandara-studio]
 kind = "library"
-version = "0.45.0"
-hash = "3c8badc3e067d43c0ae46bfc8ab6d716"
+version = "0.45.1"
+hash = "9bf39f9e29a3cb47c72197f3993d1a53"
 
 [mandara-theme]
 kind = "library"

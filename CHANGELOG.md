@@ -6,6 +6,14 @@ About → What's new shows it too.
 
 ## Unreleased
 
+## 0.46.1 — 2026-12-03
+
+The changes in this release, taken from its commit history.
+
+### Changes
+
+- Import login env via dbus, avoid deprecated systemctl call.
+
 ## 0.46.0 — 2026-12-02
 
 Updates now bring the login screen along with the shell.
