@@ -6,6 +6,15 @@ About → What's new shows it too.
 
 ## Unreleased
 
+### Improved
+
+- **Shared GPU memory in the system monitor and Resources.** Both now show
+  the memory a GPU borrows from system RAM (GTT) next to VRAM. On an
+  integrated graphics chip that is the number that actually moves under load:
+  the VRAM carve-out stays small while shared memory grows. In the monitor
+  widget it is its own opt-in reading (*Shared memory*), so existing monitors
+  look the same.
+
 ## 0.47.4 — 2026-12-12
 
 Studio can now change the passwords of systemd-homed users.
