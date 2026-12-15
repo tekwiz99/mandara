@@ -4266,7 +4266,7 @@ dependencies = [
 
 [[package]]
 name = "mandara-delta"
-version = "0.6.13"
+version = "0.7.0"
 dependencies = [
  "bidiff",
  "bipatch",
