@@ -4,8 +4,8 @@
 
 [mandara-app]
 kind = "binary"
-version = "0.52.1"
-hash = "b2ea28728e1c6a5b1331384e9b7265ee"
+version = "0.52.2"
+hash = "0289e3ce475feeb2e47051ad28ffbe28"
 
 [mandara-compositor]
 kind = "library"
@@ -24,13 +24,13 @@ hash = "1526992e5fa8afa07946de19cacf8e26"
 
 [mandara-delta]
 kind = "tool"
-version = "0.6.13"
-hash = "9ad24a052b86016b404a07ecdae2c1c8"
+version = "0.7.1"
+hash = "0cc663a05b6d88165c2a953203109063"
 
 [mandara-greeter]
 kind = "library"
-version = "0.49.1"
-hash = "0d9d644c4fa0c1ad02c7df72c6ae167b"
+version = "0.50.0"
+hash = "8aa1a2a68a6d23d4edd109f142656a95"
 
 [mandara-i18n]
 kind = "library"
@@ -39,8 +39,8 @@ hash = "8ce797995bf82966ef5399f52fd8ef0d"
 
 [mandara-install]
 kind = "library"
-version = "0.43.1"
-hash = "24e21572e4e404901529b1beff8e4d3a"
+version = "0.44.0"
+hash = "7b835000bfd14e0b69c2fc29e688b6c6"
 
 [mandara-media]
 kind = "library"
@@ -49,18 +49,18 @@ hash = "be2321102d4b6d2cd394f0fed257b232"
 
 [mandara-plugins]
 kind = "library"
-version = "0.47.1"
-hash = "0069d4c603b7c80d93204931b2486892"
+version = "0.48.0"
+hash = "271413e3261eb91002ee90abc2a67f81"
 
 [mandara-services]
 kind = "library"
-version = "0.50.1"
-hash = "88197a303a5a9c0c03a0810cdeb80ec5"
+version = "0.51.0"
+hash = "d915ec370efcbd7361f2a03505c0420a"
 
 [mandara-studio]
 kind = "library"
-version = "0.51.1"
-hash = "7c4650a8cc2f9130d5781d409ab534eb"
+version = "0.52.0"
+hash = "374ec47a0bfeadc8dfa3c0201009b719"
 
 [mandara-theme]
 kind = "library"
@@ -69,8 +69,8 @@ hash = "1c848743ce61de325f23d09d9542eec7"
 
 [mandara-ui]
 kind = "library"
-version = "0.49.1"
-hash = "1f46ab27bd164a102fad51fcfc21cbcb"
+version = "0.50.0"
+hash = "411baf8a1349f0e54a27fc161a53ca20"
 
 [mandara-version]
 kind = "library"
@@ -79,8 +79,8 @@ hash = "13e281b46e7d720c59dffc5dfa5dc3bb"
 
 [mandara-wallgen]
 kind = "library"
-version = "0.47.1"
-hash = "30dd5663e7d936e658c08090de3e7373"
+version = "0.48.0"
+hash = "f6f8b23c3d387d756e7fc10054bc0d3d"
 
 [mandara-webp]
 kind = "library"
@@ -94,5 +94,5 @@ hash = "3f4d3dfe2db1c82cbf9496a62c71e53e"
 
 [xtask]
 kind = "tool"
-version = "0.45.1"
-hash = "afe2a88897359bf9dfae1b405284b71d"
+version = "0.46.0"
+hash = "3871f0710a0658c1cba1145336d634e8"
