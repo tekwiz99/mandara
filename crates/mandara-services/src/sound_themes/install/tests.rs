@@ -309,3 +309,17 @@ fn walk_bytes(dir: &Path) -> u64 {
 fn walk_count(dir: &Path) -> usize {
     std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| if e.file_type().is_ok_and(|t| t.is_dir()) { walk_count(&e.path()) } else { 1 }).sum()
 }
+
+/// The theme moves out of the unpacked archive, so a link that leaves it on
+/// the way to one of its own sounds would lead somewhere else afterwards.
+#[test]
+fn links_through_the_rest_of_the_archive_become_copies() {
+    let root = tempfile::tempdir().unwrap();
+    let env = Env::under(&root.path().join("share"));
+    std::fs::write(root.path().join("decoy"), "private").unwrap();
+    let files: &[(&str, &[u8], u32)] = &[("1/2/3/T/index.theme", b"[Sound Theme]\nName=T\nDirectories=stereo\n", 0o644), ("1/2/3/T/stereo/bell.oga", OGG, 0o644)];
+    let archive = write(root.path(), "t.tar.gz", tar_gz(files, &[("decoy", "1/2/3/T/stereo/bell.oga"), ("1/2/3/T/stereo/message.oga", "../../../../../decoy")]));
+    let sound = import(&archive, &env, &|_| {}, &NO_CANCEL).unwrap().dir.join("stereo/message.oga");
+    assert!(!sound.is_symlink());
+    assert_eq!(std::fs::read(sound).unwrap(), OGG);
+}

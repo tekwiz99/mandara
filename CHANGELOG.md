@@ -29,6 +29,9 @@ colours or a softer or stronger glass blur.
 
 ### Fixed
 
+- **Theme, icon and app archives stay in their own folder.** An archive could
+  chain links to write files elsewhere in your home. Mandara now refuses to
+  unpack anything through a link.
 - **Music sounds clean while a visualizer is on.** To draw the sound, Mandara
   asked for it in very short pieces, and the sound server then made your
   player and its effects work in steps just as short, which can crackle on a
