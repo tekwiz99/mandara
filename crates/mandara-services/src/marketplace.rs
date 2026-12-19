@@ -537,7 +537,7 @@ fn valid_id(id: &str) -> bool {
 pub(crate) fn unpack(bytes: &[u8], scratch: &Path) -> Result<(PathBuf, String), String> {
     let _ = std::fs::remove_dir_all(scratch);
     std::fs::create_dir_all(scratch).map_err(|e| e.to_string())?;
-    let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(bytes));
+    let mut archive = crate::bounded_tar::BoundedTar::new(flate2::read::GzDecoder::new(bytes));
     let mut total = 0u64;
     for (count, entry) in archive.entries().map_err(|e| e.to_string())?.enumerate() {
         if count >= MAX_ENTRIES {
@@ -553,7 +553,7 @@ pub(crate) fn unpack(bytes: &[u8], scratch: &Path) -> Result<(PathBuf, String), 
         if path.components().any(|c| !matches!(c, Component::Normal(_) | Component::CurDir)) {
             return Err(t("The plugin archive contains unsafe paths").to_string());
         }
-        total += entry.header().size().unwrap_or(0);
+        total = total.saturating_add(entry.size());
         if total > MAX_BYTES {
             return Err(t("The plugin archive is too large").to_string());
         }
@@ -791,6 +791,8 @@ pub fn uninstall(full_name: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    use std::io::Write as _;
+
     use super::*;
 
     /// Issue #10: a renamed or transferred repository (GitHub redirects
@@ -906,6 +908,24 @@ mod tests {
         let bad = archive(&[("plugin.toml", b"id = \"../../x\"\nname = \"x\"\n")]);
         assert!(unpack(&bad, &dir).is_err());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The cap counts an entry's real size, which a PAX record can set apart
+    /// from the header's.
+    #[test]
+    fn a_pax_size_counts_toward_the_cap() {
+        let mut b = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
+        b.append_pax_extensions([("size", (MAX_BYTES + 1).to_string().as_bytes())]).unwrap();
+        let mut h = tar::Header::new_ustar();
+        h.set_path("plugin.wasm").unwrap();
+        h.set_size(1);
+        h.set_mode(0o644);
+        h.set_cksum();
+        b.get_mut().write_all(h.as_bytes()).unwrap();
+        b.get_mut().write_all(b"x").unwrap();
+        let bytes = b.into_inner().unwrap().finish().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        assert!(unpack(&bytes, &dir.path().join("scratch")).unwrap_err().contains("too large"));
     }
 
     #[test]

@@ -179,7 +179,8 @@ const VIVID_CHROMA: f32 = 18.0;
 /// downloads and notification images often have no (or a wrong) extension,
 /// which [`image::open`] would refuse.
 pub fn open_image(path: &Path) -> image::ImageResult<image::DynamicImage> {
-    image::ImageReader::open(path)?.with_guessed_format()?.decode()
+    let file = std::io::BufReader::new(crate::file::open_regular(path)?);
+    image::ImageReader::new(file).with_guessed_format()?.decode()
 }
 
 /// One decode of a file, shared by everyone who asks for it while it's in

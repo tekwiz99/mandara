@@ -29,6 +29,10 @@ colours or a softer or stronger glass blur.
 
 ### Fixed
 
+- **Plugins, pictures and archives keep to their limits.** A plugin's 64 MiB
+  now cover all its WebAssembly memories together, an icon or cover can't make
+  Mandara read other files or wait forever, and a small archive or compressed
+  SVG can't unpack into all of your memory.
 - **Music sounds clean while a visualizer is on.** To draw the sound, Mandara
   asked for it in very short pieces, and the sound server then made your
   player and its effects work in steps just as short, which can crackle on a
