@@ -29,6 +29,10 @@ colours or a softer or stronger glass blur.
 
 ### Fixed
 
+- **The lock grace period ends when the computer sleeps.** With a grace period
+  set, a laptop that slept right after locking itself could wake up and unlock
+  without the password. Sleep, or locking the screen yourself, now ends it, even
+  in the moment it is unlocking.
 - **Music sounds clean while a visualizer is on.** To draw the sound, Mandara
   asked for it in very short pieces, and the sound server then made your
   player and its effects work in steps just as short, which can crackle on a

@@ -10,7 +10,7 @@
 
 use std::sync::atomic::Ordering;
 
-use super::{ADOPTED_LOCKER, CHILDREN, announce, lock_now, locked_marker};
+use super::{ADOPTED_LOCKER, CHILDREN, lock_now, locked_marker, locker_gone};
 
 /// The pid in the marker file, when `alive` says it is a real locker. A
 /// marker a crashed locker (or Plasma) left behind, or whose pid was reused
@@ -30,6 +30,11 @@ fn is_locker_cmdline(raw: &[u8]) -> bool {
 
 fn is_locker_process(pid: u32) -> bool {
     std::fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|raw| is_locker_cmdline(&raw))
+}
+
+/// Whether process `pid` is a running real locker.
+pub fn is_running_locker(pid: u32) -> bool {
+    is_locker_process(pid)
 }
 
 /// The running real locker the marker names, if any.
@@ -90,8 +95,7 @@ fn exited(pid: u32) {
             Err(err) => tracing::error!("lock screen: {err}"),
         }
     }
-    let _ = std::fs::remove_file(locked_marker());
-    announce(false);
+    locker_gone(false);
 }
 
 #[cfg(test)]
