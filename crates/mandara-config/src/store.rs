@@ -266,6 +266,12 @@ impl ConfigStore {
         &self.path
     }
 
+    /// Why the file couldn't be read: until it can, the config here is the
+    /// defaults, and nothing is saved.
+    pub fn load_error(&self) -> Option<&str> {
+        self.load_error.as_deref()
+    }
+
     pub fn get(&self) -> &ShellConfig {
         &self.current
     }

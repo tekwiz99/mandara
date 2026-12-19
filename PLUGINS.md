@@ -602,6 +602,14 @@ an error, never cut short.
   Internal per-plugin permission generations also cancel earlier work and
   non-asset handles when access is revoked then restored before Studio's edits
   reach the shell. Restoring a permission never revives an earlier request.
+- A plugin id belongs to the repository it was installed from. While that
+  plugin is installed, another repository's plugin with the same id is
+  refused. Once it is uninstalled, the other one can be installed, and it
+  starts with no permissions, settings or stored data from the first (a
+  copy of the settings and data stays in `~/.local/share/mandara/plugin-kept`);
+  reinstalling from the same repository keeps them. A repository that was
+  renamed or moved counts as another one. A copy someone put in the plugins
+  folder by hand belongs to no repository: it has to be uninstalled first too.
 - `host::command` also needs the capability a
   command stands for (media commands need `media.control`, `notifications
   send` needs `notifications.send`, and so on), so `commands` can't get

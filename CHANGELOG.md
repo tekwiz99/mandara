@@ -29,6 +29,11 @@ colours or a softer or stronger glass blur.
 
 ### Fixed
 
+- **A plugin can't take over another one's permissions.** A plugin id now
+  belongs to the repository it was installed from. One from elsewhere with the
+  same id is refused while the first is installed, and after you uninstall it
+  starts without the first one's permissions, settings or data, which are kept
+  aside.
 - **Music sounds clean while a visualizer is on.** To draw the sound, Mandara
   asked for it in very short pieces, and the sound server then made your
   player and its effects work in steps just as short, which can crackle on a
