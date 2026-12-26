@@ -1596,11 +1596,15 @@ fn relock_flag() -> PathBuf {
 /// Sets [`Children::relock`] and its flag on disk.
 fn set_relock(children: &mut Children, relock: bool) {
     children.relock = relock;
-    let flag = relock_flag();
-    if !relock {
-        let _ = std::fs::remove_file(flag);
-        return;
+    if relock {
+        write_relock_flag();
+    } else {
+        let _ = std::fs::remove_file(relock_flag());
     }
+}
+
+fn write_relock_flag() {
+    let flag = relock_flag();
     let written = flag.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&flag, ""));
     if let Err(err) = written {
         tracing::warn!("lock screen: a restart of the shell would forget the lock asked for ({}: {err})", flag.display());
@@ -1883,7 +1887,9 @@ pub fn lock_with_grace(grace: Option<Duration>) -> Result<bool, String> {
     }
     let child = command.spawn().map_err(|e| format!("{}: {e}", t("Could not start the lock screen")))?;
     children.real = true;
-    set_relock(&mut children, false);
+    // A relock this lock answers is forgotten on disk only once its
+    // supervisor runs (below): until then a restart must still lock.
+    let relock_pending = std::mem::take(&mut children.relock) || relock_flag().exists();
     drop(children);
     announce(true);
     // The supervisor thread takes the child from this slot. If the thread
@@ -1911,7 +1917,18 @@ pub fn lock_with_grace(grace: Option<Duration>) -> Result<bool, String> {
             let _ = child.wait();
         }
         locker_gone(true);
+        // The next shell tries again.
+        if relock_pending {
+            write_relock_flag();
+        }
         return Err(format!("{}: {err}", t("Could not start the lock screen")));
+    }
+    // Unless a newer one was asked for meanwhile.
+    if relock_pending
+        && let Ok(c) = CHILDREN.lock()
+        && !c.relock
+    {
+        let _ = std::fs::remove_file(relock_flag());
     }
     Ok(true)
 }
