@@ -6,7 +6,8 @@ About → What's new shows it too.
 
 ## Unreleased
 
-Installing themes and plugins and leaving your computer locked are safer.
+Installing themes and plugins and leaving your computer locked are safer, and
+Looks keep their clock and cards apart in Arabic, Persian and Urdu.
 
 ### Fixed
 
@@ -26,6 +27,12 @@ Installing themes and plugins and leaving your computer locked are safer.
   set, a laptop that slept right after locking itself could wake up and unlock
   without the password. Sleep, or locking the screen yourself, now ends it, even
   in the moment it is unlocking. Thanks to @venator.
+- **In Arabic, Persian and Urdu, a Look's calendar no longer covers its
+  clock.** The clock, monitor and calligraphy now move to the other side
+  together with the cards, in Looks you save or share as well. Anything you
+  moved yourself stays where you put it.
+- **The desktop's system monitor** keeps its bars clear of Arabic letters.
+- **Long messages on the Material login stay on their card.**
 
 ## 0.66.0 — 2026-12-26
 

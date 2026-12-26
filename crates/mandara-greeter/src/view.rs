@@ -2814,7 +2814,7 @@ impl GreeterView {
                 .child(
                     div()
                         .mt(px(6.0 * k))
-                        .h(px(20.0 * k))
+                        .min_h(px(20.0 * k))
                         .w(px(self.field_width(k)))
                         .px(px(PILL_PAD_START * k))
                         .flex()
@@ -2823,7 +2823,7 @@ impl GreeterView {
                         .when(f.rtl, |el| el.flex_row_reverse())
                         .font_family(f.ui_font.clone())
                         .text_size(px(12.5 * k))
-                        .when_some(status, |el, (ic, text, color)| el.when_some(ic, |el, ic| el.child(icon(ic, 14.0 * k, color))).child(div().text_color(color).child(text))),
+                        .when_some(status, |el, (ic, text, color)| el.when_some(ic, |el, ic| el.child(icon(ic, 14.0 * k, color))).child(ghostline::status_message(f, k, text).text_color(color))),
                 )
                 .into_any_element();
         }

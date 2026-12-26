@@ -62,7 +62,12 @@ use crate::looks::{self, LookDef, LookOptions};
 /// The newest file format this build writes and reads (newer files are
 /// refused). Since format 2 a Look's desktop widgets leave their digits and
 /// calendar to the language; older ones hold what the defaults set then.
-pub const FORMAT: u32 = 2;
+/// Since format 3 they are laid out as read from left to right and turned
+/// where the language reads the other way ([`looks::mirror`]); older ones
+/// hold the places they had on screen.
+pub const FORMAT: u32 = 3;
+/// The first format whose widgets leave digits and dates to the language.
+const LANGUAGE_FORMAT: u32 = 2;
 /// The format of a Look that holds no widgets, which older versions read.
 const PLAIN_FORMAT: u32 = 1;
 
@@ -70,15 +75,47 @@ fn format_of(widgets: Option<&Vec<DesktopWidget>>) -> u32 {
     if widgets.is_some() { FORMAT } else { PLAIN_FORMAT }
 }
 
-/// Leaves the digits and dates of an older Look's widgets to the language.
-fn upgrade(look: &mut UserLook) {
-    if look.format < FORMAT
-        && let Some(widgets) = &mut look.widgets
-        && crate::widget_text::upgrade_items(widgets, 1, mandara_i18n::language(), |_| true)
-    {
-        look.format = FORMAT;
+/// Brings an older Look's widgets to [`FORMAT`]: their digits and dates are
+/// left to the language, and places arranged for right to left (`rtl`) are
+/// turned to the ones a file holds.
+fn upgrade(look: &mut UserLook, rtl: impl FnOnce() -> bool) {
+    if look.format >= FORMAT {
+        return;
     }
+    let Some(widgets) = &mut look.widgets else { return };
+    let language = mandara_i18n::language();
+    if look.format < LANGUAGE_FORMAT {
+        crate::widget_text::upgrade_items(&mut *widgets, 1, language, |_| true);
+    }
+    if rtl() {
+        widgets.iter_mut().for_each(looks::mirror);
+    }
+    look.format = FORMAT;
 }
+
+/// In the folder of your Looks: which way the ones from before [`FORMAT`]
+/// were arranged. Kept beside them, and not in them, so an older version
+/// you go back to still reads them.
+const DIRECTION_FILE: &str = ".direction";
+const RIGHT_TO_LEFT: &str = "rtl";
+const LEFT_TO_RIGHT: &str = "ltr";
+
+/// Whether older Looks in `dir` were arranged for right to left: what the
+/// language read when the first of them was met, so that a later change of
+/// language doesn't turn them again.
+fn arranged_rtl(dir: &Path) -> bool {
+    let path = dir.join(DIRECTION_FILE);
+    if let Ok(text) = crate::store::read_to_string_capped(&path, RIGHT_TO_LEFT.len() as u64 + 1) {
+        return text.trim() == RIGHT_TO_LEFT;
+    }
+    let rtl = mandara_i18n::language().is_rtl();
+    let text = if rtl { RIGHT_TO_LEFT } else { LEFT_TO_RIGHT };
+    if let Err(err) = crate::write_atomic(&path, text.as_bytes()) {
+        tracing::warn!("looks: recording which way older Looks read failed: {err:#}");
+    }
+    rtl
+}
+
 /// Largest Look file read or imported.
 pub const MAX_FILE_BYTES: usize = 64 * 1024;
 /// Longest name and author.
@@ -159,7 +196,8 @@ pub struct Delta {
     pub settings: Table,
     /// Look-owned settings you unset (dotted paths).
     pub unset: Vec<String>,
-    /// The desktop's widgets, when they differ from the parent's.
+    /// The desktop's widgets, when they differ from the parent's, placed as
+    /// in a language read from left to right.
     pub widgets: Option<Vec<DesktopWidget>>,
 }
 
@@ -345,7 +383,13 @@ pub fn delta_over(parent: &LookDef, cfg: &ShellConfig) -> Delta {
         .map(|w| looks::widget_print(&portable_widget(w)))
         .collect();
     let same = now.iter().map(looks::widget_print).eq(parents);
-    let widgets = (!same).then_some(now);
+    let widgets = (!same).then(|| {
+        let mut held = now;
+        if cfg.general.locale.is_rtl() {
+            held.iter_mut().for_each(looks::mirror);
+        }
+        held
+    });
     Delta {
         settings,
         unset,
@@ -650,6 +694,12 @@ fn check_value(path: &str, v: &Value) -> Result<()> {
 
 /// Reads and strictly checks a Look file's text (see the module docs).
 pub fn parse(text: &str) -> Result<UserLook> {
+    parse_arranged(text, || mandara_i18n::language().is_rtl())
+}
+
+/// [`parse`], for a file whose older widgets were arranged for right to left
+/// when `rtl` says so.
+fn parse_arranged(text: &str, rtl: impl FnOnce() -> bool) -> Result<UserLook> {
     if text.len() > MAX_FILE_BYTES {
         bail!(
             "the file is larger than a look can be ({} KiB)",
@@ -663,7 +713,7 @@ pub fn parse(text: &str) -> Result<UserLook> {
             look.format
         );
     }
-    upgrade(&mut look);
+    upgrade(&mut look, rtl);
     check_text("name", &look.name, MAX_NAME_CHARS, false)?;
     check_text("author", &look.author, MAX_NAME_CHARS, true)?;
     check_text("date", &look.created, MAX_NAME_CHARS, true)?;
@@ -811,8 +861,8 @@ fn upgrade_motion(look: &mut UserLook, parent: &LookDef) {
 }
 
 /// An imported Look's own id and name: a fresh id, and a numbered name
-/// when one of `existing` has it.
-pub fn adopt(mut look: UserLook, existing: &[UserLook]) -> UserLook {
+/// when one of `existing` has it. `taken`: the ids in use ([`taken_ids`]).
+pub fn adopt(mut look: UserLook, existing: &[UserLook], taken: &[String]) -> UserLook {
     let names: Vec<&str> = existing
         .iter()
         .map(|l| l.name.as_str())
@@ -825,8 +875,7 @@ pub fn adopt(mut look: UserLook, existing: &[UserLook]) -> UserLook {
             .find(|c| !names.iter().any(|n| n.eq_ignore_ascii_case(c)))
             .unwrap_or(base);
     }
-    let ids: Vec<String> = existing.iter().map(|l| l.id.clone()).collect();
-    look.id = unique_id(&look.name, &ids);
+    look.id = unique_id(&look.name, taken);
     sanitize(&mut look);
     look
 }
@@ -867,6 +916,19 @@ fn read_look(path: &Path) -> Option<String> {
     crate::store::read_to_string_capped(path, MAX_FILE_BYTES as u64).ok()
 }
 
+/// The ids in use in `dir`: every Look file's name, also of one this version
+/// can't read, which a new Look must not replace.
+fn taken_ids_in(dir: &Path) -> Vec<String> {
+    let entries = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    let paths = entries.map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml"));
+    paths.filter_map(|p| Some(p.file_stem()?.to_str()?.to_string())).collect()
+}
+
+/// [`taken_ids_in`] the folder of your Looks (for [`unique_id`]).
+pub fn taken_ids() -> Vec<String> {
+    taken_ids_in(&looks_dir())
+}
+
 /// Every Look in `dir` (unreadable or invalid files are skipped), by name.
 pub fn list_in(dir: &Path) -> Vec<UserLook> {
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -879,7 +941,7 @@ pub fn list_in(dir: &Path) -> Vec<UserLook> {
         .take(MAX_LOOKS)
         .filter_map(|p| {
             let text = read_look(&p)?;
-            match parse(&text) {
+            match parse_arranged(&text, || arranged_rtl(dir)) {
                 Ok(l) if p.file_stem().is_some_and(|s| s == l.id.as_str()) => Some(l),
                 Ok(_) => None,
                 Err(err) => {
@@ -895,7 +957,7 @@ pub fn list_in(dir: &Path) -> Vec<UserLook> {
 
 pub fn find_in(dir: &Path, id: &str) -> Option<UserLook> {
     let text = read_look(&file_in(dir, id).ok()?)?;
-    parse(&text).ok().filter(|l| l.id == id)
+    parse_arranged(&text, || arranged_rtl(dir)).ok().filter(|l| l.id == id)
 }
 
 pub fn save_in(dir: &Path, look: &UserLook) -> Result<PathBuf> {
@@ -930,7 +992,7 @@ pub fn delete(id: &str) -> Result<()> {
 
 /// Imports `text` into `dir` (checked, given its own id): the saved Look.
 pub fn import_in(dir: &Path, text: &str) -> Result<UserLook> {
-    let look = adopt(parse(text)?, &list_in(dir));
+    let look = adopt(parse(text)?, &list_in(dir), &taken_ids_in(dir));
     save_in(dir, &look)?;
     Ok(look)
 }
@@ -953,6 +1015,7 @@ pub fn duplicate_in(dir: &Path, id: &str) -> Result<UserLook> {
             ..source
         },
         &list_in(dir),
+        &taken_ids_in(dir),
     );
     save_in(dir, &copy)?;
     Ok(copy)
@@ -1035,7 +1098,6 @@ pub fn keep_changes_in(dir: &Path, cfg: &ShellConfig, in_place: bool, created: &
         base => {
             let taken = list_in(dir);
             let names: Vec<String> = taken.iter().map(|l| l.name.clone()).collect();
-            let ids: Vec<String> = taken.iter().map(|l| l.id.clone()).collect();
             let mut look = UserLook::child(parent, delta, &names, created);
             if let Some(base) = base {
                 // A child of one of yours is named after it.
@@ -1048,7 +1110,7 @@ pub fn keep_changes_in(dir: &Path, cfg: &ShellConfig, in_place: bool, created: &
                 look.name = name.chars().take(MAX_NAME_CHARS).collect();
             }
             look.wallpaper_colors = cfg.looks.wallpaper_colors;
-            look.id = unique_id(&look.name, &ids);
+            look.id = unique_id(&look.name, &taken_ids_in(dir));
             look
         }
     };
