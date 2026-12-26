@@ -15,6 +15,7 @@ login messages stay on their card.
   clock.** The clock, monitor and calligraphy now move to the other side
   together with the cards, in Looks you save or share as well. Anything you
   moved yourself stays where you put it.
+- **The desktop's system monitor** keeps its bars clear of Arabic letters.
 - **Long messages on the Material login stay on their card.**
 
 ## 0.66.0 — 2026-12-26
