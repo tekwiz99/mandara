@@ -1,14 +1,53 @@
 #![cfg(target_os = "linux")]
 //! An explicit lock request ends the grace period of a locker that is already
-//! running, through the shell's public entry point. On its own: it needs a
-//! runtime folder and an environment without a compositor.
+//! running, through the shell's public entry point, and one that comes too
+//! late locks the session again, across a restart of the shell too. On its
+//! own: it needs a runtime folder and an environment without a compositor.
 
-use std::process::{Command, Stdio};
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 const DEADLINE: Duration = Duration::from_secs(10);
-/// How often the test looks for what the shell's threads announced.
+/// How often the test looks for what the shell's threads did.
 const POLL: Duration = Duration::from_millis(10);
+
+/// Stands in for a running `mandara lock`, told by its command line: `cat`
+/// waits on the FIFO `dir/lock` until it is killed. No script runs.
+fn stand_in(dir: &Path) -> Child {
+    let locker = Command::new("cat").arg("lock").current_dir(dir).stdin(Stdio::null()).spawn().unwrap();
+    let cmdline = format!("/proc/{}/cmdline", locker.id());
+    let started = Instant::now();
+    while !std::fs::read(&cmdline).is_ok_and(|raw| raw.ends_with(b"\0lock\0")) {
+        assert!(started.elapsed() < DEADLINE, "the stand-in did not start");
+        std::thread::yield_now();
+    }
+    locker
+}
+
+/// Ends `locker` and waits until the shell has heard it unlock and has
+/// locked the session again. The new locker is this test binary, which runs
+/// no test as `lock` and ends at once: no test here may have "lock" in its
+/// name, or each relock would run it again.
+fn relocks_after(mut locker: Child) {
+    let heard = mandara_ui::lock::subscribe();
+    locker.kill().unwrap();
+    locker.wait().unwrap();
+    let started = Instant::now();
+    let mut events = Vec::new();
+    while !events.ends_with(&[false, true]) {
+        assert!(started.elapsed() < DEADLINE, "no new lock after the unlock (heard {events:?})");
+        match heard.try_recv() {
+            Ok(locked) => events.push(locked),
+            Err(_) => std::thread::sleep(POLL),
+        }
+    }
+    // That locker ends too, and the session counts as unlocked again.
+    while mandara_ui::lock::is_locked() {
+        assert!(started.elapsed() < DEADLINE, "the new locker never ended");
+        std::thread::sleep(POLL);
+    }
+}
 
 #[test]
 fn explicit_request_ends_the_grace() {
@@ -26,22 +65,13 @@ fn explicit_request_ends_the_grace() {
     let marker = mandara_ui::lock::locked_marker();
     assert!(marker.starts_with(runtime.path()));
     std::fs::create_dir_all(marker.parent().unwrap()).unwrap();
-
-    // Stands in for a running `mandara lock`, told by its command line: `cat`
-    // waits on a FIFO called `lock` until it is killed. No script runs.
+    let (permit, claim, relock) = (marker.with_file_name("lock-grace"), marker.with_file_name("lock-grace.claimed"), marker.with_file_name("relock"));
     let fifo = std::ffi::CString::new(runtime.path().join("lock").into_os_string().into_encoded_bytes()).unwrap();
     // SAFETY: mkfifo(3) on a NUL-terminated path that lives through the call.
     assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) }, 0);
-    let mut locker = Command::new("cat").arg("lock").current_dir(runtime.path()).stdin(Stdio::null()).spawn().unwrap();
-    std::fs::write(&marker, locker.id().to_string()).unwrap();
-    let cmdline = format!("/proc/{}/cmdline", locker.id());
-    let started = Instant::now();
-    while !std::fs::read(&cmdline).is_ok_and(|raw| raw.ends_with(b"\0lock\0")) {
-        assert!(started.elapsed() < DEADLINE, "the stand-in did not start");
-        std::thread::yield_now();
-    }
 
-    let permit = marker.with_file_name("lock-grace");
+    let locker = stand_in(runtime.path());
+    std::fs::write(&marker, locker.id().to_string()).unwrap();
     std::fs::write(&permit, "").unwrap();
     assert_eq!(mandara_ui::lock::lock_with_grace(Some(Duration::from_secs(30))), Ok(false));
     assert!(permit.exists(), "another automatic lock leaves it");
@@ -51,26 +81,24 @@ fn explicit_request_ends_the_grace() {
     // Too late: it claimed its grace and is unlocking. It is watched, the
     // session doesn't count as locked any more, and the request outlives a
     // restart of the shell. Its marker is gone already: the claim names it.
-    std::fs::write(marker.with_file_name("lock-grace.claimed"), locker.id().to_string()).unwrap();
+    std::fs::write(&claim, locker.id().to_string()).unwrap();
     std::fs::remove_file(&marker).unwrap();
     assert_eq!(mandara_ui::lock::lock_now(), Ok(true));
-    assert!(marker.with_file_name("relock").exists());
+    assert!(relock.exists());
     assert!(mandara_ui::lock::is_locked());
+    relocks_after(locker);
+    assert!(!relock.exists());
 
-    // Once it is gone the session is locked again: a new locker starts (this
-    // test binary, which runs no test as `lock` and ends at once: no test
-    // here may have "lock" in its name, or each relock would run it again).
-    let heard = mandara_ui::lock::subscribe();
-    locker.kill().unwrap();
-    locker.wait().unwrap();
-    let started = Instant::now();
-    let mut events = Vec::new();
-    while !events.ends_with(&[false, true]) {
-        assert!(started.elapsed() < DEADLINE, "no new lock after the unlock (heard {events:?})");
-        match heard.try_recv() {
-            Ok(locked) => events.push(locked),
-            Err(_) => std::thread::sleep(POLL),
-        }
-    }
-    assert!(!marker.with_file_name("relock").exists());
+    // The shell restarted while the request was being recorded: the relock
+    // is on disk, the marker not yet removed, and the new shell knows
+    // nothing. It takes the locker over and still locks once it is gone.
+    let locker = stand_in(runtime.path());
+    std::fs::write(&marker, locker.id().to_string()).unwrap();
+    std::fs::write(&claim, locker.id().to_string()).unwrap();
+    std::fs::write(&relock, "").unwrap();
+    mandara_ui::lock::recover();
+    assert!(relock.exists() && !marker.exists());
+    assert!(mandara_ui::lock::is_locked());
+    relocks_after(locker);
+    assert!(!relock.exists());
 }

@@ -1830,9 +1830,11 @@ pub fn lock_with_grace(grace: Option<Duration>) -> Result<bool, String> {
         let ours = children.real || ADOPTED_LOCKER.load(Ordering::Relaxed);
         let outgoing = if ours { None } else { adopt::marker_locker().or_else(grace::claimant) };
         // Without a watch (no pidfds off Linux) it goes on as before.
+        // On disk before the marker goes: a shell that restarts in between
+        // finds one or the other.
         if ours || outgoing.is_some_and(adopt::watch) {
-            let _ = std::fs::remove_file(locked_marker());
             set_relock(&mut children, true);
+            let _ = std::fs::remove_file(locked_marker());
             return Ok(true);
         }
     }
@@ -1923,18 +1925,23 @@ fn stop_demo() -> bool {
     false
 }
 
-/// Shell startup: answer logind lock requests while `general.lock_screen`.
-pub fn init(cx: &mut gpui::App) {
-    look::init(cx);
+/// Shell startup: takes over what a shell before it left running, a locker
+/// and a lock asked for while that locker was unlocking.
+pub fn recover() {
     adopt::adopt_running_locker();
-    // A lock was asked for while a locker was unlocking, and the shell
-    // restarted before it was gone. Asked again: it is watched if it still
-    // runs, and the session is locked if it doesn't.
+    // Asked again: the locker is watched if it still runs, and the session
+    // is locked if it doesn't.
     if std::fs::remove_file(relock_flag()).is_ok()
         && let Err(err) = lock_now()
     {
         tracing::error!("lock screen: {err}");
     }
+}
+
+/// Shell startup: answer logind lock requests while `general.lock_screen`.
+pub fn init(cx: &mut gpui::App) {
+    look::init(cx);
+    recover();
     if mandara_compositor::detect() == Some(mandara_compositor::CompositorKind::KWin) {
         mandara_services::plasma_lock::watch(plasma_lock_changed);
     }
