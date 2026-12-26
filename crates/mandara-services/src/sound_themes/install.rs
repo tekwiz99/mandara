@@ -295,8 +295,10 @@ fn copy_tree(src: &Path, out: &Path, bounds: &Path, budget: &mut Budget) -> Resu
                 }
                 let link = std::fs::read_link(&path).map_err(|e| e.to_string())?;
                 let at = path.strip_prefix(src).map_err(|e| e.to_string())?;
+                // Kept only as spelled: folding `dl/../x`, where `dl` is itself a
+                // link, would name another file. Such a link is copied instead.
                 if target.starts_with(&src_real)
-                    && let Some(link) = crate::app_install::archive::contained_link(at, &link)
+                    && crate::app_install::archive::contained_link(at, &link).is_some_and(|folded| folded == link)
                 {
                     budget.take(0)?;
                     std::fs::create_dir_all(&dest).map_err(|e| e.to_string())?;

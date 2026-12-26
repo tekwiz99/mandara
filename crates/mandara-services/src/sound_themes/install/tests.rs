@@ -323,3 +323,20 @@ fn links_through_the_rest_of_the_archive_become_copies() {
     assert!(!sound.is_symlink());
     assert_eq!(std::fs::read(sound).unwrap(), OGG);
 }
+
+/// `dl/../bell.oga`, where `dl` is itself a link, is `sub/bell.oga` on disk
+/// but `bell.oga` by its spelling: the installed theme plays the first.
+#[test]
+fn a_link_through_another_link_keeps_its_sound() {
+    let root = tempfile::tempdir().unwrap();
+    let env = Env::under(&root.path().join("share"));
+    let stereo = root.path().join("T/stereo");
+    std::fs::create_dir_all(stereo.join("sub/deep")).unwrap();
+    std::fs::write(root.path().join("T/index.theme"), "[Sound Theme]\nName=T\nDirectories=stereo\n").unwrap();
+    std::fs::write(stereo.join("bell.oga"), b"OggS\0\x02another-sound").unwrap();
+    std::fs::write(stereo.join("sub/bell.oga"), OGG).unwrap();
+    std::os::unix::fs::symlink("sub/deep", stereo.join("dl")).unwrap();
+    std::os::unix::fs::symlink("dl/../bell.oga", stereo.join("message.oga")).unwrap();
+    let sound = import(&root.path().join("T"), &env, &|_| {}, &NO_CANCEL).unwrap().dir.join("stereo/message.oga");
+    assert_eq!(std::fs::read(sound).unwrap(), OGG);
+}
