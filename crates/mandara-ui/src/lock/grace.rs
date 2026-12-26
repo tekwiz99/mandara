@@ -63,8 +63,9 @@ fn permit() -> PathBuf {
     super::locked_marker().with_file_name("lock-grace")
 }
 
-/// Exists while a locker is unlocking: it renames its permit to this, or
-/// creates it when the password was right, and writes its pid in it.
+/// Exists while a locker is unlocking, and names it from the start: it
+/// writes its pid in its permit and renames that to this, or puts one in
+/// place when the password was right.
 fn claimed(permit: &Path) -> PathBuf {
     permit.with_extension("claimed")
 }
@@ -104,7 +105,8 @@ fn revoke_at(permit: &Path, alive: impl Fn(u32) -> bool) -> bool {
 /// Whether the claim at `path` is a locker's that is still running (`alive`).
 /// Only the shell removes a claim, so one is left behind by a locker the
 /// shell didn't start (`mandara lock` run by hand or by an idle daemon), and
-/// it must not count for the next locker. An empty one is being written.
+/// it must not count for the next locker. An empty one comes from a locker
+/// of an older version, which wrote its pid after the rename.
 fn claim_stands(path: &Path, alive: impl Fn(u32) -> bool) -> bool {
     std::fs::read_to_string(path).is_ok_and(|text| {
         let text = text.trim();
@@ -119,8 +121,14 @@ pub fn claimant() -> Option<u32> {
     super::adopt::is_running_locker(pid).then_some(pid)
 }
 
+/// Writes this process's pid as the claim at `path`, whole: it is written
+/// beside it and renamed into place.
 fn write_claim(path: &Path) {
-    let _ = std::fs::write(path, std::process::id().to_string());
+    let pid = std::process::id().to_string();
+    let part = path.with_extension(format!("part-{pid}"));
+    if std::fs::write(&part, &pid).and_then(|()| std::fs::rename(&part, path)).is_err() {
+        let _ = std::fs::remove_file(part);
+    }
 }
 
 /// Shell: no locker with a grace is running any more.
@@ -185,13 +193,14 @@ impl Grace {
     }
 
     fn claim_at(self, now: Reading) -> bool {
-        let claimed = claimed(&self.permit);
-        if now.slept_since(self.granted) || std::fs::rename(&self.permit, &claimed).is_err() {
+        use std::io::Write as _;
+        if now.slept_since(self.granted) {
             return false;
         }
-        // Empty until then, which counts too (see [`claim_stands`]).
-        write_claim(&claimed);
-        true
+        // Its pid goes in first, so the claim names its locker from the moment
+        // it exists. Never created here: a permit the shell removed stays so.
+        let named = std::fs::OpenOptions::new().write(true).truncate(true).open(&self.permit).and_then(|mut f| f.write_all(std::process::id().to_string().as_bytes()));
+        named.is_ok() && std::fs::rename(&self.permit, claimed(&self.permit)).is_ok()
     }
 }
 
@@ -278,9 +287,25 @@ pub mod tests {
         assert!(revoke_at(&permit, |pid| pid == me));
         assert!(!revoke_at(&permit, |_| false), "that locker is gone");
         std::fs::write(claimed(&permit), "").unwrap();
-        assert!(revoke_at(&permit, |_| false), "a claim being written counts");
+        assert!(revoke_at(&permit, |_| false), "an older locker's, before its pid");
         std::fs::write(claimed(&permit), "not a pid").unwrap();
         assert!(!revoke_at(&permit, |_| true));
+    }
+
+    /// A restart of the shell may come at any moment of a claim: it never
+    /// finds one that doesn't name its locker. And a claim never brings back
+    /// a permit the shell removed.
+    #[test]
+    fn a_claim_names_its_locker_from_the_start() {
+        let dir = tempfile::tempdir().unwrap();
+        let grace = started(dir.path());
+        let permit = grace.permit.clone();
+        std::fs::remove_file(&permit).unwrap();
+        assert!(!grace.claim());
+        assert!(!permit.exists() && !claimed(&permit).exists());
+        write_claim(&claimed(&permit));
+        assert_eq!(std::fs::read_to_string(claimed(&permit)).unwrap(), std::process::id().to_string());
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1, "nothing is left beside it");
     }
 
     #[test]
