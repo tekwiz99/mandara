@@ -30,6 +30,14 @@ your sidebar's tabs get new icons and an Edit action.
 - **Visualizers keep moving when the song changes.** With Easy Effects marked
   as muted, which silences nothing, Mandara believed that nothing was playing,
   and sliders stopped for good if the next song took a few seconds to load.
+- Over a bright wallpaper, the moon on your desktop shows its lit side in light
+  again, not in the dark colour of the text.
+- **The login screen's light colours are easier to read.** The line under the
+  password, which also tells you about a wrong password, was dark on dark, and
+  the Midnight card's person icon was white on white.
+- **The Meridian lock screen stays readable over a dark wallpaper.** Its dark
+  text, the password hint above all, sank into the picture.
+- The Clock panel's agenda shows whole dates, no longer "Mon 28 D…".
 - In Arabic, Persian and Urdu, a sidebar tab's *Move left* and *Move right* now
   move it the way they say.
 - **Corniche Dusk's system monitor no longer runs into the music card** on a
