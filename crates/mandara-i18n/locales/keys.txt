@@ -1154,6 +1154,7 @@ Blur
 Blur passes
 Blur radius
 Blur size
+Blur strength
 Board size
 Bokeh
 Bold
@@ -2962,6 +2963,7 @@ Fill the screen
 Fill under the curve
 Filled
 Filled dial
+Fills widgets, cards and accents with one solid color instead of a gradient; soft fades at the end of lists and over pictures stay
 Film
 Film grain
 Filter by kind
@@ -3039,6 +3041,7 @@ Flake · {path}
 Flare radius
 Flat
 Flat colorful icons with blue folders
+Flat colors (no gradients)
 Flat fills (the default), raised 3D tiles with a glass rim, or see-through glass
 Flat icons based on Suru, with many app icons and symbolic sets
 Flat icons recolored to the Kanagawa palette
@@ -3397,6 +3400,7 @@ Give the station a name
 Give time to those who owe you, and let go when you can.
 Give, and give again, in every good cause you can reach.
 Glass
+Glass blur
 Glass menu
 Glass opacity
 Glass pill
@@ -3670,6 +3674,7 @@ How an icon calls you when its app has an urgent window or a critical notificati
 How app icons are drawn
 How apps, files and commands are found
 How big the hot spot in each corner is
+How blurred your wallpaper is behind the glass menu and glass side bars
 How cards stand off their panel: tonal, raised on a shadow, outlined or sunk into it
 How cards stand off their panel; panels and popups keep Shadows and Panel edges
 How chips and choices between options look
@@ -9990,6 +9995,7 @@ Used by {tool}
 Used for most text
 Used instead while the theme is dark; empty uses the folder above
 Used instead while the theme is light; empty uses the folder above
+Used with a custom blur; at 0 your wallpaper stays sharp
 Used with the Image background
 User
 Username

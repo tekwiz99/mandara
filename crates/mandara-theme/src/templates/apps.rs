@@ -62,12 +62,13 @@ pub fn kitty(p: &MandaraPalette) -> String {
     s
 }
 
-/// foot `[colors]` section (`include=` it from foot.ini).
+/// foot `[colors-dark]` and `[colors-light]` sections, which foot has since
+/// 1.26 (`include=` it from foot.ini).
 pub fn foot(p: &MandaraPalette) -> String {
     let bare = |c: Color| c.to_hex_rgb_bare();
     let a = ansi(p);
     let mut s = header(p, "#");
-    s.push_str("# Requires foot 1.26+ ([colors-dark] / [colors-light]).\n");
+    s.push_str("# For foot 1.26 or newer.\n");
     let mut body = String::new();
     body.push_str(&format!("foreground={}\nbackground={}\n", bare(p.on_surface), bare(p.surface_base)));
     body.push_str(&format!("selection-foreground={}\nselection-background={}\n", bare(p.on_surface), bare(selection(p))));

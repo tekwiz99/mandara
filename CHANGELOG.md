@@ -6,8 +6,9 @@ About → What's new shows it too.
 
 ## Unreleased
 
-Sliders move with your music from the start, without touching how it sounds, and
-your sidebar's tabs get new icons and an Edit action.
+Sliders move with your music from the start, without touching how it sounds,
+your sidebar's tabs get new icons and an Edit action, and panels can have flat
+colours or a softer or stronger glass blur.
 
 ### New
 
@@ -19,6 +20,12 @@ your sidebar's tabs get new icons and an Edit action.
   tabs. Right-click a tab and choose *Change icon*.
 - **Edit a sidebar tab from the sidebar.** Right-click it and choose *Edit*: Studio
   opens on that tab, with its name, icon and cards.
+- **Flat colours.** Prefer plain fills to gradients? Turn on Studio → Themes →
+  Components → *Flat colors*. Fades between pictures and text stay. Thanks to
+  @rmia46.
+- **Your own glass blur.** In Studio → Bars → *Drop-down panels*, the glass main
+  menu and side bars can blur the wallpaper behind them as softly or as strongly
+  as you like. Thanks to @rmia46.
 
 ### Fixed
 
@@ -42,6 +49,16 @@ your sidebar's tabs get new icons and an Edit action.
   move it the way they say.
 - **Corniche Dusk's system monitor no longer runs into the music card** on a
   computer with two graphics cards.
+- **Clipboard history no longer takes the place of something you just copied.**
+  With *Keep from closed apps* on, a copy made while Mandara was putting the last
+  one back could be lost. Thanks to @mqrkin.
+- **Studio's Bars page is smoother**, as it no longer copies all settings for
+  every row it draws. Thanks to @rmia46.
+- **Panels open without trembling.** Their content moves with the panel's bounce,
+  the glass behind them sits on whole pixels, and springs come to rest once
+  their swing can't be seen. Thanks to @rmia46.
+- **The foot terminal follows light and dark** with the colour sections that
+  foot 1.26 and later read. Thanks to @rmia46.
 
 ## 0.65.0 — 2026-12-26
 
