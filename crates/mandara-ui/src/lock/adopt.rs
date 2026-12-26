@@ -71,6 +71,13 @@ pub fn adopt_running_locker() {
     }
     let Some(pid) = marker_locker() else { return };
     tracing::info!("lock screen: found the running locker (pid {pid}) from before this shell started");
+    watch(pid);
+}
+
+/// Takes over the real locker `pid`, which this shell did not start: until
+/// it ends, [`super::is_locked`] is true, and its end is handled as the end
+/// of one this shell started. Returns whether it is watched.
+pub fn watch(pid: u32) -> bool {
     ADOPTED_LOCKER.store(true, Ordering::Relaxed);
     let spawned = std::thread::Builder::new().name("mandara-lock-adopted".into()).spawn(move || {
         if let Err(err) = wait_for_exit(pid) {
@@ -81,7 +88,9 @@ pub fn adopt_running_locker() {
     if let Err(err) = spawned {
         tracing::warn!("lock screen: cannot watch the running locker: {err}");
         ADOPTED_LOCKER.store(false, Ordering::Relaxed);
+        return false;
     }
+    true
 }
 
 fn exited(pid: u32) {
