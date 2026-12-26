@@ -1002,7 +1002,8 @@ with an option to hide corners between adjacent displays.
   edge fades where more tabs hide (mirrored in Arabic), and the tab you
   switch to scrolls into view (instantly with reduced motion). The default
   sidebar width is 392 px (a saved width is kept). Right-click a
-  tab for Rename, Change icon, Move left / right and Delete (asks first).
+  tab for Rename, Change icon, Edit (opens it here), Move left / right and
+  Delete (asks first).
   Ctrl+Tab / Ctrl+Shift+Tab and Ctrl+1…9 switch tabs while the sidebar has
   focus. Switching slides the cards in from the new tab's side (instant
   with reduced motion; mirrored in Arabic). The last tab and each tab's

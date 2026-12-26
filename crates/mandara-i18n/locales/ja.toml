@@ -12611,3 +12611,4 @@
 "dwl's shortcuts are part of dwl itself" = "dwl のショートカットは dwl 自体の一部です"
 "dwl has no config file: its settings and shortcuts are in the config.h it is built from. Start it with “dwl -s mandara”, and Mandara shows its tags, layout and focused window. To switch tags and layouts from Mandara, build dwl with its ipc patch." = "dwl には設定ファイルがありません。設定とショートカットはビルド元の config.h にあります。「dwl -s mandara」で起動すると、Mandara がタグ、レイアウト、フォーカス中のウインドウを表示します。Mandara からタグやレイアウトを切り替えるには、ipc パッチを当てて dwl をビルドしてください。"
 "dwl has no tag {tag}: its last one is {last}" = "dwl にタグ {tag} はありません。最後のタグは {last} です"
+"Edit" = "編集"

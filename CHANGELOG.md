@@ -6,14 +6,19 @@ About → What's new shows it too.
 
 ## Unreleased
 
-Sliders move with your music from the start, without touching how it sounds.
+Sliders move with your music from the start, without touching how it sounds, and
+your sidebar's tabs get new icons and an Edit action.
 
 ### New
 
-- **Sliders are visualizers by default.** The player's track slider and the
-  output's volume now draw the music along their own track. Prefer plain
-  sliders? Choose *Off* in Studio → Themes → Components → *Sliders as
-  visualizers*. What your saved settings already say stays.
+- **Sliders are visualizers in new installs.** The player's track slider and the
+  output's volume draw the music along their own track. Your saved settings stay
+  as they are: turn it on or off in Studio → Themes → Components → *Sliders as
+  visualizers*.
+- **Books, a game controller and a ship** join the icons for your sidebar's
+  tabs. Right-click a tab and choose *Change icon*.
+- **Edit a sidebar tab from the sidebar.** Right-click it and choose *Edit*: Studio
+  opens on that tab, with its name, icon and cards.
 
 ### Fixed
 
@@ -25,6 +30,8 @@ Sliders move with your music from the start, without touching how it sounds.
 - **Visualizers keep moving when the song changes.** With Easy Effects marked
   as muted, which silences nothing, Mandara believed that nothing was playing,
   and sliders stopped for good if the next song took a few seconds to load.
+- In Arabic, Persian and Urdu, a sidebar tab's *Move left* and *Move right* now
+  move it the way they say.
 - **Corniche Dusk's system monitor no longer runs into the music card** on a
   computer with two graphics cards.
 

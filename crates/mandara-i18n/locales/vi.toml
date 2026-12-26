@@ -12268,3 +12268,4 @@
 "dwl's shortcuts are part of dwl itself" = "Phím tắt của dwl là một phần của chính dwl"
 "dwl has no config file: its settings and shortcuts are in the config.h it is built from. Start it with “dwl -s mandara”, and Mandara shows its tags, layout and focused window. To switch tags and layouts from Mandara, build dwl with its ipc patch." = "dwl không có tệp cấu hình: cài đặt và phím tắt của nó nằm trong config.h dùng để biên dịch nó. Khởi động bằng “dwl -s mandara” và Mandara sẽ hiển thị thẻ, bố cục và cửa sổ đang được chọn. Để chuyển thẻ và bố cục từ Mandara, hãy biên dịch dwl với bản vá ipc của nó."
 "dwl has no tag {tag}: its last one is {last}" = "dwl không có thẻ {tag}: thẻ cuối cùng là {last}"
+"Edit" = "Sửa"

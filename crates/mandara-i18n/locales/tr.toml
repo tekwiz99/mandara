@@ -12609,3 +12609,4 @@
 "dwl's shortcuts are part of dwl itself" = "dwl'nin kısayolları dwl'nin kendi parçasıdır"
 "dwl has no config file: its settings and shortcuts are in the config.h it is built from. Start it with “dwl -s mandara”, and Mandara shows its tags, layout and focused window. To switch tags and layouts from Mandara, build dwl with its ipc patch." = "dwl'nin yapılandırma dosyası yoktur: ayarları ve kısayolları derlendiği config.h dosyasındadır. “dwl -s mandara” ile başlatın; Mandara etiketlerini, düzenini ve odaktaki pencereyi gösterir. Etiketleri ve düzenleri Mandara'dan değiştirmek için dwl'yi ipc yamasıyla derleyin."
 "dwl has no tag {tag}: its last one is {last}" = "dwl'de {tag} numaralı etiket yok: sonuncusu {last}"
+"Edit" = "Düzenle"

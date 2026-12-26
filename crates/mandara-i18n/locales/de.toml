@@ -12608,3 +12608,4 @@
 "dwl's shortcuts are part of dwl itself" = "Die Tastenkürzel von dwl sind Teil von dwl selbst"
 "dwl has no config file: its settings and shortcuts are in the config.h it is built from. Start it with “dwl -s mandara”, and Mandara shows its tags, layout and focused window. To switch tags and layouts from Mandara, build dwl with its ipc patch." = "dwl hat keine Konfigurationsdatei: Seine Einstellungen und Tastenkürzel stehen in der config.h, aus der es gebaut wird. Starte es mit „dwl -s mandara“, dann zeigt Mandara seine Tags, sein Layout und das fokussierte Fenster. Um Tags und Layouts aus Mandara zu wechseln, baue dwl mit seinem ipc-Patch."
 "dwl has no tag {tag}: its last one is {last}" = "dwl hat kein Tag {tag}: Sein letztes ist {last}"
+"Edit" = "Bearbeiten"

@@ -12269,3 +12269,4 @@
 "dwl's shortcuts are part of dwl itself" = "Le scorciatoie di dwl fanno parte di dwl stesso"
 "dwl has no config file: its settings and shortcuts are in the config.h it is built from. Start it with “dwl -s mandara”, and Mandara shows its tags, layout and focused window. To switch tags and layouts from Mandara, build dwl with its ipc patch." = "dwl non ha un file di configurazione: le sue impostazioni e scorciatoie sono nel config.h da cui viene compilato. Avvialo con “dwl -s mandara” e Mandara mostra i suoi tag, il layout e la finestra attiva. Per cambiare tag e layout da Mandara, compila dwl con la sua patch ipc."
 "dwl has no tag {tag}: its last one is {last}" = "dwl non ha il tag {tag}: l'ultimo è il {last}"
+"Edit" = "Modifica"
