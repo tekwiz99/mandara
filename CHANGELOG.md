@@ -6,6 +6,14 @@ About → What's new shows it too.
 
 ## Unreleased
 
+Installing themes and plugins and leaving your computer locked are safer.
+
+### Fixed
+
+- **Theme, icon and app archives stay in their own folder.** An archive could
+  chain links to write files elsewhere in your home. Mandara now refuses to unpack
+  anything through a link. Thanks to @venator.
+
 ## 0.66.0 — 2026-12-26
 
 Sliders move with your music from the start, without touching how it sounds,

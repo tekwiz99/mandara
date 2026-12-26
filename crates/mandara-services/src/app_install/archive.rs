@@ -226,27 +226,55 @@ pub fn safe_relative(rel: &Path) -> bool {
     !rel.as_os_str().is_empty() && rel.components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
 }
 
-/// Whether a symlink at `at` (relative to the root) pointing to `target`
-/// stays inside the root.
-pub fn link_stays_inside(at: &Path, target: &Path) -> bool {
-    if target.is_absolute() {
-        return false;
+/// The target to write for a symlink at `at` (relative to the root) that
+/// points to `target`, or `None` when it would leave the root.
+///
+/// `..` is folded into the names before it (`lib/../bin/x` becomes
+/// `bin/x`), so a kept target only climbs at its start, through the real
+/// folders `at` sits in. A `..` after a name would climb from wherever that
+/// name leads, and when the name is itself a link that isn't where its
+/// spelling says.
+pub fn contained_link(at: &Path, target: &Path) -> Option<PathBuf> {
+    // An empty target names nothing: `symlink` refuses it, and folded it
+    // would become `.`.
+    if target.as_os_str().is_empty() {
+        return None;
     }
-    let mut depth: i64 = at.parent().map(|p| p.components().filter(|c| matches!(c, Component::Normal(_))).count() as i64).unwrap_or(0);
+    let depth = at.parent().map_or(0, |p| p.components().filter(|c| matches!(c, Component::Normal(_))).count());
+    let mut climbs = 0usize;
+    let mut names = Vec::new();
     for c in target.components() {
         match c {
-            Component::Normal(_) => depth += 1,
-            Component::ParentDir => {
-                depth -= 1;
-                if depth < 0 {
-                    return false;
-                }
-            }
+            Component::Normal(name) => names.push(name),
+            Component::ParentDir if names.pop().is_some() => {}
+            Component::ParentDir => climbs += 1,
             Component::CurDir => {}
-            _ => return false,
+            Component::RootDir | Component::Prefix(_) => return None,
         }
     }
-    true
+    if climbs > depth {
+        return None;
+    }
+    let mut out: PathBuf = std::iter::repeat_n(Component::ParentDir, climbs).collect();
+    out.extend(names);
+    if out.as_os_str().is_empty() {
+        out.push(Component::CurDir);
+    }
+    Some(out)
+}
+
+/// Whether the folder an entry at `rel` goes in is reached through a symlink.
+/// Archives may hold links, but nothing is ever unpacked through one: two
+/// links that each stay inside the root (`a/up` → `..`, then `a/up/up` →
+/// `..`) lead out of it together.
+fn passes_link(root: &Path, rel: &Path) -> bool {
+    let mut at = root.to_path_buf();
+    rel.parent().is_some_and(|parent| {
+        parent.components().any(|c| {
+            at.push(c);
+            at.is_symlink()
+        })
+    })
 }
 
 /// Progress of an extraction: bytes written so far.
@@ -349,6 +377,9 @@ pub fn extract_with(path: &Path, format: Format, dest: &Path, opts: &ExtractOpti
                 return Err(t("Cancelled").to_string());
             }
             limits.add(entry.size())?;
+            if passes_link(dest, &rel) {
+                return Err(unsafe_path());
+            }
             let out = dest.join(&rel);
             let mode = entry.unix_mode().unwrap_or(0o644);
             const S_IFMT: u32 = 0o170_000;
@@ -358,7 +389,7 @@ pub fn extract_with(path: &Path, format: Format, dest: &Path, opts: &ExtractOpti
             } else if mode & S_IFMT == S_IFLNK {
                 let mut target = String::new();
                 (&mut entry).take(u64::from(u16::MAX)).read_to_string(&mut target).map_err(|e| e.to_string())?;
-                if link_stays_inside(&rel, Path::new(&target)) {
+                if let Some(target) = contained_link(&rel, Path::new(&target)) {
                     ensure_parent(&out)?;
                     std::os::unix::fs::symlink(&target, &out).map_err(|e| e.to_string())?;
                 }
@@ -407,11 +438,14 @@ pub fn extract_tar_with(reader: Box<dyn Read + Send>, dest: &Path, opts: &Extrac
         limits.add(entry.header().size().unwrap_or(0))?;
         let out = dest.join(&rel);
         let mode = entry.header().mode().unwrap_or(0o644) & MODE_MASK;
+        if passes_link(dest, &rel) {
+            return Err(unsafe_path());
+        }
         if kind.is_dir() {
             std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
         } else if kind.is_symlink() {
             let Some(target) = entry.link_name().ok().flatten().map(|t| t.into_owned()) else { continue };
-            if link_stays_inside(&rel, &target) {
+            if let Some(target) = contained_link(&rel, &target) {
                 ensure_parent(&out)?;
                 let _ = std::fs::remove_file(&out);
                 std::os::unix::fs::symlink(&target, &out).map_err(|e| e.to_string())?;
@@ -624,6 +658,86 @@ pub mod tests {
         assert!(!dir.path().join("escape").exists());
     }
 
+    /// Builds a tar.gz from `(path, Err(link target) | Ok(bytes))`, in order.
+    fn ordered_tar_gz(entries: &[(&str, Result<&[u8], &str>)]) -> Vec<u8> {
+        let mut builder = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
+        for (path, entry) in entries {
+            let mut h = tar::Header::new_gnu();
+            h.set_mode(0o644);
+            match entry {
+                Ok(bytes) => {
+                    h.set_size(bytes.len() as u64);
+                    builder.append_data(&mut h, path, *bytes).unwrap();
+                }
+                Err(target) => {
+                    h.set_entry_type(tar::EntryType::Symlink);
+                    h.set_size(0);
+                    builder.append_link(&mut h, path, target).unwrap();
+                }
+            }
+        }
+        builder.into_inner().unwrap().finish().unwrap()
+    }
+
+    /// The same entries as a zip.
+    fn ordered_zip(entries: &[(&str, Result<&[u8], &str>)]) -> Vec<u8> {
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        for (path, entry) in entries {
+            match entry {
+                Ok(bytes) => {
+                    zip.start_file(*path, options).unwrap();
+                    zip.write_all(bytes).unwrap();
+                }
+                Err(target) => zip.add_symlink(*path, *target, options).unwrap(),
+            }
+        }
+        zip.finish().unwrap().into_inner()
+    }
+
+    /// Links that each stay inside the folder must not lead out of it
+    /// together, neither for a file written through them nor for a link
+    /// that is read later.
+    #[test]
+    fn chained_links_never_leave_the_folder() {
+        let through: &[(&str, Result<&[u8], &str>)] = &[("a/up", Err("..")), ("a/up/up", Err("..")), ("a/up/up/escaped", Ok(b"x"))];
+        let one_level: &[(&str, Result<&[u8], &str>)] = &[("real/file", Ok(b"x")), ("alias", Err("real")), ("alias/file2", Ok(b"x"))];
+        for (name, entries) in [("through", through), ("one-level", one_level)] {
+            for (ext, format, bytes) in [("tar.gz", Format::TarGz, ordered_tar_gz(entries)), ("zip", Format::Zip, ordered_zip(entries))] {
+                let dir = tempfile::tempdir().unwrap();
+                let archive = dir.path().join(format!("{name}.{ext}"));
+                std::fs::write(&archive, bytes).unwrap();
+                let dest = dir.path().join("sub/out");
+                let err = extract(&archive, format, &dest, &AtomicBool::new(false), &|_| {}).unwrap_err();
+                assert!(err.contains("unsafe"), "{name}.{ext}: {err}");
+                assert!(!dir.path().join("sub/escaped").exists() && !dir.path().join("escaped").exists(), "{name}.{ext} wrote outside");
+            }
+        }
+        // Naming the folder a link inside leads to writes nothing through it.
+        let dir = tempfile::tempdir().unwrap();
+        let mut builder = tar::Builder::new(Vec::new());
+        builder.append_dir("lib", dir.path()).unwrap();
+        let mut link = tar::Header::new_gnu();
+        link.set_entry_type(tar::EntryType::Symlink);
+        link.set_size(0);
+        builder.append_link(&mut link, "lib64", "lib").unwrap();
+        builder.append_dir("lib64", dir.path()).unwrap();
+        let reader = std::io::Cursor::new(builder.into_inner().unwrap());
+        extract_tar_with(Box::new(reader), &dir.path().join("out"), &ExtractOptions::APPS, &AtomicBool::new(false), &|_| {}).unwrap();
+        assert!(dir.path().join("out/lib64").is_symlink());
+        // Reading: `out` would resolve through `a/up` to above the root.
+        let reading: &[(&str, Result<&[u8], &str>)] = &[("a/up", Err("..")), ("out", Err("a/up/../secret")), ("a/secret", Ok(b"mine"))];
+        for (format, bytes) in [(Format::TarGz, ordered_tar_gz(reading)), (Format::Zip, ordered_zip(reading))] {
+            let dir = tempfile::tempdir().unwrap();
+            let archive = dir.path().join("reading");
+            std::fs::write(&archive, bytes).unwrap();
+            std::fs::write(dir.path().join("secret"), b"theirs").unwrap();
+            let dest = dir.path().join("out");
+            extract(&archive, format, &dest, &AtomicBool::new(false), &|_| {}).unwrap();
+            assert_eq!(std::fs::read(dest.join("out")).unwrap(), b"mine");
+        }
+    }
+
     #[test]
     fn plain_xz_zstd_and_bzip2_tars_decode() {
         let dir = tempfile::tempdir().unwrap();
@@ -665,10 +779,15 @@ pub mod tests {
 
     #[test]
     fn link_rules() {
-        assert!(link_stays_inside(Path::new("a/b"), Path::new("c")));
-        assert!(link_stays_inside(Path::new("a/b"), Path::new("../c")));
-        assert!(!link_stays_inside(Path::new("a/b"), Path::new("../../c")));
-        assert!(!link_stays_inside(Path::new("a"), Path::new("/etc/passwd")));
+        let link = |at: &str, target: &str| contained_link(Path::new(at), Path::new(target));
+        assert_eq!(link("a/b", "c"), Some("c".into()));
+        assert_eq!(link("a/b", "../c"), Some("../c".into()));
+        assert_eq!(link("a/b", "./c/../d"), Some("d".into()), "`..` after a name is folded away");
+        assert_eq!(link("a/b", "."), Some(".".into()));
+        assert_eq!(link("a/b", "../../c"), None);
+        assert_eq!(link("a/b", "c/../../../d"), None);
+        assert_eq!(link("a", "/etc/passwd"), None);
+        assert_eq!(link("a/b", ""), None, "an empty target names nothing");
     }
 
     #[test]
