@@ -192,18 +192,26 @@ struct MonitorCandidate {
 }
 
 impl MonitorCandidate {
-    fn of(sink: &protocol::SinkInfo) -> Self {
-        let facts = crate::audio::heard::SinkFacts::of(sink);
+    /// `muted`: nothing playing to it can be heard ([`crate::audio::heard::silent`]).
+    fn new(facts: crate::audio::heard::SinkFacts, muted: bool) -> Self {
         Self {
-            index: sink.index,
+            index: facts.index,
             name: facts.name,
             running: facts.running,
-            // A mute that silences nothing hides no sound.
-            muted: sink.muted && !facts.volume_ignored,
+            muted,
             virtual_sink: facts.virtual_sink,
             link_group: facts.link_group,
         }
     }
+}
+
+/// Every output as a candidate, silent ones marked `muted`.
+fn candidates(sinks: &[protocol::SinkInfo], streams: &[crate::audio::heard::StreamFacts]) -> Vec<MonitorCandidate> {
+    use crate::audio::heard;
+    let facts: Vec<heard::SinkFacts> = sinks.iter().map(heard::SinkFacts::of).collect();
+    let muted: Vec<(u32, bool)> = sinks.iter().map(|s| (s.index, s.muted)).collect();
+    let silent = heard::silent(&facts, &muted, streams, heard::easy_effects_output_for(&facts).as_deref());
+    facts.into_iter().zip(silent).map(|(facts, (_, silent))| MonitorCandidate::new(facts, silent)).collect()
 }
 
 fn active_monitor_indices(sinks: &[MonitorCandidate], streams: &[crate::audio::StreamPlayback]) -> Vec<u32> {
@@ -253,10 +261,10 @@ fn resolve_monitor_source(sock: &mut BufReader<UnixStream>, version: u16) -> Res
 
     protocol::write_command_message(sock.get_mut(), TAG_SINK_LIST, &Command::GetSinkInfoList, version).map_err(err)?;
     let (_, sink_list) = protocol::read_reply_message::<protocol::SinkInfoList>(sock, version).map_err(|e| format!("sink list: {e}"))?;
-    let sinks: Vec<MonitorCandidate> = sink_list.iter().map(MonitorCandidate::of).collect();
 
     protocol::write_command_message(sock.get_mut(), TAG_SINK_INPUT_LIST, &Command::GetSinkInputInfoList, version).map_err(err)?;
     let (_, input_list) = protocol::read_reply_message::<protocol::SinkInputInfoList>(sock, version).map_err(|e| format!("sink input list: {e}"))?;
+    let sinks = candidates(&sink_list, &input_list.iter().map(crate::audio::heard::StreamFacts::of).collect::<Vec<_>>());
     let streams: Vec<crate::audio::StreamPlayback> = input_list
         .into_iter()
         .map(|st| crate::audio::StreamPlayback::new(st.sink_index, st.corked, st.muted, crate::audio::heard::raw_prop(&st.props, "node.link-group")))
@@ -634,12 +642,15 @@ mod tests {
     #[test]
     fn a_mute_that_silences_nothing_is_not_silence() {
         let mut sink = protocol::SinkInfo { index: 7, name: c"easyeffects_sink".into(), muted: true, ..Default::default() };
-        assert!(MonitorCandidate::of(&sink).muted, "an ordinary muted output is silent");
+        assert!(candidates(std::slice::from_ref(&sink), &[])[0].muted, "an ordinary muted output is silent");
         sink.props.set_bytes(c"factory.name", b"support.null-audio-sink\0");
-        let effects = MonitorCandidate::of(&sink);
-        assert!(!effects.muted);
-        let streams = [crate::audio::StreamPlayback::new(7, false, false, None)];
-        assert_eq!(active_monitor_indices(&[effects], &streams), [7]);
+        sink.props.set_bytes(c"node.link-group", b"ee_sink_group\0");
+        let speakers = |muted| protocol::SinkInfo { index: 1, name: c"speakers".into(), muted, ..Default::default() };
+        let playing = [crate::audio::StreamPlayback::new(7, false, false, None)];
+        let linked = [crate::audio::heard::StreamFacts { sink: 1, link_group: Some("ee_sink_group".into()) }];
+        let active = |muted| active_monitor_indices(&candidates(&[speakers(muted), sink.clone()], &linked), &playing);
+        assert_eq!(active(false), [7]);
+        assert!(active(true).is_empty(), "the device it plays to is muted");
     }
 
     #[test]

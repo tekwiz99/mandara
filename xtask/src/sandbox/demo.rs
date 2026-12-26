@@ -127,7 +127,7 @@ const SHARED_FROM_HOST: [&str; 4] = ["fonts", "icons", "mime", "pixmaps"];
 /// Generates whatever demo data is missing.
 pub fn ensure(sb: &Sandbox) -> Result<()> {
     let home = sb.home();
-    for d in ["config/mango", "config/mandara", "data", "cache", "state", "Downloads", "Pictures/Wallpapers"] {
+    for d in ["config/mango", "config/mandara", "data/fonts", "cache", "state", "Downloads", "Pictures/Wallpapers"] {
         mkdir(&home.join(d))?;
     }
     mkdir(&sb.logs())?;
@@ -136,6 +136,7 @@ pub fn ensure(sb: &Sandbox) -> Result<()> {
     write(&sb.etc().join("group"), GROUP)?;
     write(&sb.etc().join("hostname"), HOSTNAME)?;
     apps(sb)?;
+    interface_font(&home.join("data/fonts"))?;
     downloads(&home.join("Downloads"))?;
     wallpapers(sb)?;
     covers(sb)?;
@@ -169,6 +170,25 @@ fn apps(sb: &Sandbox) -> Result<()> {
     Ok(())
 }
 
+/// The face Arabic is set in. The installer puts it in your own fonts folder,
+/// which the sandbox doesn't see: without a copy, Arabic silently falls back
+/// to another face, in screenshots too.
+const ARABIC_FACE: &str = "Alexandria";
+
+/// Copies [`ARABIC_FACE`] from the host into the sandbox's own fonts.
+fn interface_font(fonts: &Path) -> Result<()> {
+    let found = std::process::Command::new("fc-match").args(["--format", "%{family[0]}\n%{file}", ARABIC_FACE]).output();
+    let text = found.map(|out| String::from_utf8_lossy(&out.stdout).into_owned()).unwrap_or_default();
+    match text.split_once('\n') {
+        Some((ARABIC_FACE, file)) => {
+            let name = Path::new(file).file_name().ok_or_else(|| format!("{file}: not a file"))?;
+            std::fs::copy(file, fonts.join(name)).map_err(|e| format!("{file}: {e}"))?;
+        }
+        _ => eprintln!("warning: {ARABIC_FACE} is not installed, so Arabic is drawn in another face; don't take screenshots of it"),
+    }
+    Ok(())
+}
+
 /// FNV-1a: a stable seed from a name.
 fn seed(name: &str) -> u64 {
     const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
@@ -198,7 +218,8 @@ fn downloads(dir: &Path) -> Result<()> {
     let now = SystemTime::now();
     for (i, (name, content)) in DOWNLOADS.iter().enumerate() {
         let path = dir.join(name);
-        if path.exists() {
+        // The cover is drawn again each time, so it follows its artwork.
+        if path.exists() && !matches!(content, Content::CoverPng) {
             continue;
         }
         let (w, h) = DOWNLOAD_IMAGE;
@@ -252,9 +273,11 @@ fn wallpapers(sb: &Sandbox) -> Result<()> {
     Ok(())
 }
 
-/// Album covers of the demo player's tracks: `art/cover-<i>.png`.
+/// Album covers of the demo player's tracks, named after their artwork so a
+/// changed one is drawn again.
 pub fn cover_path(sb: &Sandbox, index: usize) -> std::path::PathBuf {
-    sb.root.join("art").join(format!("cover-{index}.png"))
+    let artwork = seed(&String::from_utf8_lossy(TRACKS[index].cover));
+    sb.root.join("art").join(format!("cover-{index}-{artwork:016x}.png"))
 }
 
 fn cover(svg: &[u8], size: u32) -> Result<image::RgbImage> {
@@ -289,9 +312,12 @@ fn mattes(sb: &Sandbox) -> Result<()> {
     Ok(())
 }
 
+/// Raise it when [`synth`] changes, so the track is made again.
+const TRACK_VERSION: u32 = 2;
+
 /// The demo track.
 pub fn track_path(sb: &Sandbox) -> std::path::PathBuf {
-    sb.root.join("demo.wav")
+    sb.root.join(format!("demo-{TRACK_VERSION}.wav"))
 }
 
 fn track(sb: &Sandbox) -> Result<()> {

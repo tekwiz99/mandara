@@ -738,7 +738,10 @@ pub struct StyleConfig {
     pub slider_handle: SliderHandle,
     /// How the thick volume, brightness and mixer sliders are drawn.
     pub slider_design: SliderDesign,
-    /// Which sliders draw the playing sound in their own track.
+    /// Which sliders draw the playing sound in their own track. On in new
+    /// installs; a `[style]` saved before this was an option keeps the plain
+    /// sliders it had.
+    #[serde(default = "SliderVisualizer::in_older_configs")]
     pub slider_visualizer: SliderVisualizer,
     /// How those sliders draw it.
     pub slider_visualizer_style: SliderVisualizerStyle,
@@ -874,6 +877,11 @@ pub enum SliderVisualizer {
 impl SliderVisualizer {
     /// Every choice, in the order Studio offers them.
     pub const ALL: [SliderVisualizer; 4] = [SliderVisualizer::Off, SliderVisualizer::Progress, SliderVisualizer::Volume, SliderVisualizer::Both];
+
+    /// What a `[style]` written before this was an option showed.
+    fn in_older_configs() -> Self {
+        SliderVisualizer::Off
+    }
 
     /// Track position sliders draw the sound.
     pub fn progress(self) -> bool {
@@ -1613,12 +1621,14 @@ mod tests {
         assert_eq!(SliderDesign::ALL.iter().filter(|d| d.uses_handle()).count(), 3);
     }
 
-    /// Sliders are visualizers unless you choose otherwise, and every choice
-    /// reads back as written.
+    /// Sliders are visualizers in a new install, stay plain in a config from
+    /// before the option, and every choice reads back as written.
     #[test]
-    fn sliders_are_visualizers_by_default_and_every_choice_round_trips() {
+    fn sliders_are_visualizers_in_new_installs_and_every_choice_round_trips() {
+        assert_eq!(crate::ShellConfig::default().style.slider_visualizer, SliderVisualizer::Both);
+        assert_eq!(toml::from_str::<crate::ShellConfig>("").unwrap().style.slider_visualizer, SliderVisualizer::Both, "a first start");
         let old: crate::ShellConfig = toml::from_str("[style]\nslider_handle = \"none\"\nslider_design = \"pill\"").unwrap();
-        assert_eq!((old.style.slider_visualizer, old.style.slider_visualizer_style), (SliderVisualizer::Both, SliderVisualizerStyle::Bars));
+        assert_eq!((old.style.slider_visualizer, old.style.slider_visualizer_style), (SliderVisualizer::Off, SliderVisualizerStyle::Bars), "plain, as before");
         assert_eq!((old.style.slider_visualizer_rate, old.style.slider_visualizer_sensitivity, old.style.slider_visualizer_smoothing), (SliderVisualizerRate::Sixty, 1.0, 0.0));
         for (fps, raw) in SliderVisualizerRate::ALL.into_iter().zip(["display", "60fps", "30fps"]) {
             let read: StyleConfig = toml::from_str(&format!("slider_visualizer_rate = \"{raw}\"")).unwrap();
