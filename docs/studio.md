@@ -15,30 +15,30 @@ Its last logical window size is remembered in
 The compositor still controls window placement and tiling.
 
 <p align="center">
-  <img src="screenshots/studio-home.webp" alt="Studio Home: a greeting over the wallpaper, live shell status, the theme with one-click switching, quick settings, recent changes and a card per group" width="100%"/>
+  <picture><source media="(prefers-color-scheme: light)" srcset="screenshots/studio-home-light.webp"/><img src="screenshots/studio-home.webp" alt="Studio Home: a greeting over the wallpaper, live shell status, the theme with one-click switching, quick settings, recent changes and a card per group" width="100%"/></picture>
   <br/><sub><b>Home</b>: a widget dashboard with live shell status, the current theme and its one-click switches, quick settings and recent changes</sub>
 </p>
 
 <p align="center">
-  <img src="screenshots/studio-themes.webp" alt="Studio Themes: a live preview of the shell in the current theme with its palette and text contrast, light / dark, and the first Looks with their previews" width="100%"/>
+  <picture><source media="(prefers-color-scheme: light)" srcset="screenshots/studio-themes-light.webp"/><img src="screenshots/studio-themes.webp" alt="Studio Themes: a live preview of the shell in the current theme with its palette and text contrast, light / dark, and the first Looks with their previews" width="100%"/></picture>
   <br/><sub><b>Themes</b>: a live preview of the shell in the current theme, its palette and contrast, light / dark, then the Looks, designed themes, wallpaper colors and cursors</sub>
 </p>
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="screenshots/studio-nav.webp" alt="The sidebar with two groups folded, beside the Dock page" width="100%"/><br/><sub><b>Navigation</b>: grouped, collapsible, searchable</sub></td>
-<td width="50%" valign="top"><img src="screenshots/studio-desktop-widgets.webp" alt="Desktop, Widgets tab: a live preview of the desktop beside the list of placed widgets, with the settings for all widgets below" width="100%"/><br/><sub><b>Desktop</b>: the preview and your widgets</sub></td>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/studio-nav-light.webp"/><img src="screenshots/studio-nav.webp" alt="The sidebar with two groups folded, beside the Dock page" width="100%"/></picture><br/><sub><b>Navigation</b>: grouped, collapsible, searchable</sub></td>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/studio-desktop-widgets-light.webp"/><img src="screenshots/studio-desktop-widgets.webp" alt="Desktop, Widgets tab: a live preview of the desktop beside the list of placed widgets, with the settings for all widgets below" width="100%"/></picture><br/><sub><b>Desktop</b>: the preview and your widgets</sub></td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="screenshots/studio-bar.webp" alt="Bars: the presets, each with a small drawing of its shape and a line about it" width="100%"/><br/><sub><b>Bars</b>: one click for a whole bar</sub></td>
-<td width="50%" valign="top"><img src="screenshots/studio-plugins.webp" alt="Plugins → Installed: the Mandara plugins with on / off counts, filter chips and switches" width="100%"/><br/><sub><b>Plugins → Installed</b></sub></td>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/studio-bar-light.webp"/><img src="screenshots/studio-bar.webp" alt="Bars: the presets, each with a small drawing of its shape and a line about it" width="100%"/></picture><br/><sub><b>Bars</b>: one click for a whole bar</sub></td>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/studio-plugins-light.webp"/><img src="screenshots/studio-plugins.webp" alt="Plugins → Installed: the Mandara plugins with on / off counts, filter chips and switches" width="100%"/></picture><br/><sub><b>Plugins → Installed</b></sub></td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="screenshots/studio-power-menu.webp" alt="Power & Idle: session menu editor" width="100%"/><br/><sub><b>Power &amp; Idle</b>: the session menu editor</sub></td>
-<td width="50%" valign="top"><img src="screenshots/studio-about.webp" alt="About: the version, how many plugins, commands and languages are built in, and updates" width="100%"/><br/><sub><b>About</b>: version and binary-patch updates</sub></td>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/studio-power-menu-light.webp"/><img src="screenshots/studio-power-menu.webp" alt="Power & Idle: session menu editor" width="100%"/></picture><br/><sub><b>Power &amp; Idle</b>: the session menu editor</sub></td>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/studio-about-light.webp"/><img src="screenshots/studio-about.webp" alt="About: the version, how many plugins, commands and languages are built in, and updates" width="100%"/></picture><br/><sub><b>About</b>: version and binary-patch updates</sub></td>
 </tr>
 <tr>
-<td colspan="2" align="center"><img src="screenshots/studio-home-ar.webp" alt="العربية: right to left, «ستوديو المندرة»" width="100%"/><br/><sub><b>العربية</b>: every page mirrored right to left, «ستوديو المندرة»</sub></td>
+<td colspan="2" align="center"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/studio-home-ar-light.webp"/><img src="screenshots/studio-home-ar.webp" alt="العربية: right to left, «ستوديو المندرة»" width="100%"/></picture><br/><sub><b>العربية</b>: every page mirrored right to left, «ستوديو المندرة»</sub></td>
 </tr>
 </table>
 
@@ -158,7 +158,7 @@ how many of its settings match, and pages without matches fade.
 | ← / → · ↑ / ↓ (a slider focused; ← / → mirrored in RTL) | Step the slider |
 | PgUp / PgDn · Home / End (a slider focused) | A tenth of its range · its ends |
 
-<img src="screenshots/studio-nav.webp" alt="The sidebar with two groups folded, beside the Dock page"/>
+<picture><source media="(prefers-color-scheme: light)" srcset="screenshots/studio-nav-light.webp"/><img src="screenshots/studio-nav.webp" alt="The sidebar with two groups folded, beside the Dock page"/></picture>
 
 ## Pages
 
@@ -596,7 +596,7 @@ and verifies models, and provides a dry-run test bench. See
   plugin — switched off, the tab shows what the plugin does and leaves alone
   with one button to switch it on, and Mandara writes no cursor setting
   anywhere, applies none live and leaves `~/.icons/default` alone):
-  ![Cursor themes](screenshots/studio-cursors.webp)
+  <picture><source media="(prefers-color-scheme: light)" srcset="screenshots/studio-cursors-light.webp"/><img src="screenshots/studio-cursors.webp" alt="Cursor themes"/></picture>
   - **Your cursor** draws the applied theme from its own XCursor files —
     pointer, link, text, busy, precision, the three resizes and move — at
     the chosen size, with 24 / 32 / 48 / 64 px chips beside the size
@@ -1002,7 +1002,8 @@ with an option to hide corners between adjacent displays.
   edge fades where more tabs hide (mirrored in Arabic), and the tab you
   switch to scrolls into view (instantly with reduced motion). The default
   sidebar width is 392 px (a saved width is kept). Right-click a
-  tab for Rename, Change icon, Move left / right and Delete (asks first).
+  tab for Rename, Change icon, Edit (opens it here), Move left / right and
+  Delete (asks first).
   Ctrl+Tab / Ctrl+Shift+Tab and Ctrl+1…9 switch tabs while the sidebar has
   focus. Switching slides the cards in from the new tab's side (instant
   with reduced motion; mirrored in Arabic). The last tab and each tab's

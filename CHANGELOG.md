@@ -6,14 +6,26 @@ About → What's new shows it too.
 
 ## Unreleased
 
-Sliders move with your music from the start, without touching how it sounds.
+Sliders move with your music from the start, without touching how it sounds,
+your sidebar's tabs get new icons and an Edit action, and panels can have flat
+colours or a softer or stronger glass blur.
 
 ### New
 
-- **Sliders are visualizers by default.** The player's track slider and the
-  output's volume now draw the music along their own track. Prefer plain
-  sliders? Choose *Off* in Studio → Themes → Components → *Sliders as
-  visualizers*. What your saved settings already say stays.
+- **Sliders are visualizers in new installs.** The player's track slider and the
+  output's volume draw the music along their own track. Your saved settings stay
+  as they are: turn it on or off in Studio → Themes → Components → *Sliders as
+  visualizers*.
+- **Books, a game controller and a ship** join the icons for your sidebar's
+  tabs. Right-click a tab and choose *Change icon*.
+- **Edit a sidebar tab from the sidebar.** Right-click it and choose *Edit*: Studio
+  opens on that tab, with its name, icon and cards.
+- **Flat colours.** Prefer plain fills to gradients? Turn on Studio → Themes →
+  Components → *Flat colors*. Fades between pictures and text stay. Thanks to
+  @rmia46.
+- **Your own glass blur.** In Studio → Bars → *Drop-down panels*, the glass main
+  menu and side bars can blur the wallpaper behind them as softly or as strongly
+  as you like. Thanks to @rmia46.
 
 ### Fixed
 
@@ -25,8 +37,28 @@ Sliders move with your music from the start, without touching how it sounds.
 - **Visualizers keep moving when the song changes.** With Easy Effects marked
   as muted, which silences nothing, Mandara believed that nothing was playing,
   and sliders stopped for good if the next song took a few seconds to load.
+- Over a bright wallpaper, the moon on your desktop shows its lit side in light
+  again, not in the dark colour of the text.
+- **The login screen's light colours are easier to read.** The line under the
+  password, which also tells you about a wrong password, was dark on dark, and
+  the Midnight card's person icon was white on white.
+- **The Meridian lock screen stays readable over a dark wallpaper.** Its dark
+  text, the password hint above all, sank into the picture.
+- The Clock panel's agenda shows whole dates, no longer "Mon 28 D…".
+- In Arabic, Persian and Urdu, a sidebar tab's *Move left* and *Move right* now
+  move it the way they say.
 - **Corniche Dusk's system monitor no longer runs into the music card** on a
   computer with two graphics cards.
+- **Clipboard history no longer takes the place of something you just copied.**
+  With *Keep from closed apps* on, a copy made while Mandara was putting the last
+  one back could be lost. Thanks to @mqrkin.
+- **Studio's Bars page is smoother**, as it no longer copies all settings for
+  every row it draws. Thanks to @rmia46.
+- **Panels open without trembling.** Their content moves with the panel's bounce,
+  the glass behind them sits on whole pixels, and springs come to rest once
+  their swing can't be seen. Thanks to @rmia46.
+- **The foot terminal follows light and dark** with the colour sections that
+  foot 1.26 and later read. Thanks to @rmia46.
 
 ## 0.65.0 — 2026-12-26
 
