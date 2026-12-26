@@ -1765,8 +1765,9 @@ pub(crate) mod tests {
         let lines = [MonitorLine { label: "القرص".into(), value: "1 / 2 TB".into(), bar: Some(0.5), ..Default::default() }];
         let of = |rtl| monitor(&w, &lines, 1.0, rtl, &mut Fixed);
         let gap = |c: &Composition| {
-            let bottom = |text: bool| move |m: &&Mark| matches!(m.kind, MarkKind::Text { .. }) == text && m.live;
-            c.marks.iter().find(bottom(false)).unwrap().bounds().1 - c.marks.iter().find(bottom(true)).unwrap().bounds().3
+            let label = c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "القرص")).unwrap();
+            let bar = c.marks.iter().find(|m| matches!(m.kind, MarkKind::Rect { .. }) && m.live).unwrap();
+            bar.bounds().1 - label.bounds().3
         };
         let (ltr, rtl) = (of(false), of(true));
         assert!((gap(&rtl) - monitor::BAR_GAP).abs() < 1e-3 && gap(&ltr) < gap(&rtl));
