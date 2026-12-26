@@ -12371,3 +12371,4 @@
 "dwl's shortcuts are part of dwl itself" = "dwl-এর শর্টকাট dwl-এরই অংশ"
 "dwl has no config file: its settings and shortcuts are in the config.h it is built from. Start it with “dwl -s mandara”, and Mandara shows its tags, layout and focused window. To switch tags and layouts from Mandara, build dwl with its ipc patch." = "dwl-এর কোনো কনফিগ ফাইল নেই: এর সেটিংস ও শর্টকাট থাকে সেই config.h-এ, যা থেকে এটি বিল্ড হয়। “dwl -s mandara” দিয়ে চালু করলে Mandara এর ট্যাগ, লেআউট ও ফোকাস করা উইন্ডো দেখায়। Mandara থেকে ট্যাগ ও লেআউট বদলাতে dwl তার ipc প্যাচসহ বিল্ড করুন।"
 "dwl has no tag {tag}: its last one is {last}" = "dwl-এ {tag} নম্বর ট্যাগ নেই: তার শেষ ট্যাগ {last}"
+"Edit" = "সম্পাদনা করুন"

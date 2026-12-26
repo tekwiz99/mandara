@@ -2600,6 +2600,7 @@ Edge-to-edge frame, everything at hand
 Edges
 Edges & corners
 Edges snap together. Changes apply only when you press Apply, and come back on their own unless you keep them.
+Edit
 Edit Mandara's shortcuts and your compositor's own
 Edit button on images; {path} is the image, e.g. swappy -f {path}
 Edit desktop

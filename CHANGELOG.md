@@ -6,6 +6,43 @@ About → What's new shows it too.
 
 ## Unreleased
 
+Sliders move with your music from the start, without touching how it sounds, and
+your sidebar's tabs get new icons and an Edit action.
+
+### New
+
+- **Sliders are visualizers in new installs.** The player's track slider and the
+  output's volume draw the music along their own track. Your saved settings stay
+  as they are: turn it on or off in Studio → Themes → Components → *Sliders as
+  visualizers*.
+- **Books, a game controller and a ship** join the icons for your sidebar's
+  tabs. Right-click a tab and choose *Change icon*.
+- **Edit a sidebar tab from the sidebar.** Right-click it and choose *Edit*: Studio
+  opens on that tab, with its name, icon and cards.
+
+### Fixed
+
+- **Music sounds clean while a visualizer is on.** To draw the sound, Mandara
+  asked for it in very short pieces, and the sound server then made your
+  player and its effects work in steps just as short, which can crackle on a
+  busy computer. It now listens at the player's own pace, and lets the output rest
+  when nothing plays.
+- **Visualizers keep moving when the song changes.** With Easy Effects marked
+  as muted, which silences nothing, Mandara believed that nothing was playing,
+  and sliders stopped for good if the next song took a few seconds to load.
+- Over a bright wallpaper, the moon on your desktop shows its lit side in light
+  again, not in the dark colour of the text.
+- **The login screen's light colours are easier to read.** The line under the
+  password, which also tells you about a wrong password, was dark on dark, and
+  the Midnight card's person icon was white on white.
+- **The Meridian lock screen stays readable over a dark wallpaper.** Its dark
+  text, the password hint above all, sank into the picture.
+- The Clock panel's agenda shows whole dates, no longer "Mon 28 D…".
+- In Arabic, Persian and Urdu, a sidebar tab's *Move left* and *Move right* now
+  move it the way they say.
+- **Corniche Dusk's system monitor no longer runs into the music card** on a
+  computer with two graphics cards.
+
 ## 0.65.0 — 2026-12-26
 
 scroll and dwl are supported, which makes fifteen compositors, and every count

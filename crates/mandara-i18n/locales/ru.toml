@@ -12640,3 +12640,4 @@
 "dwl's shortcuts are part of dwl itself" = "Сочетания клавиш dwl — часть самого dwl"
 "dwl has no config file: its settings and shortcuts are in the config.h it is built from. Start it with “dwl -s mandara”, and Mandara shows its tags, layout and focused window. To switch tags and layouts from Mandara, build dwl with its ipc patch." = "У dwl нет файла настроек: его настройки и сочетания клавиш находятся в config.h, из которого он собирается. Запускайте его командой «dwl -s mandara», и Mandara покажет его теги, раскладку и окно в фокусе. Чтобы переключать теги и раскладки из Mandara, соберите dwl с его патчем ipc."
 "dwl has no tag {tag}: its last one is {last}" = "В dwl нет тега {tag}: последний — {last}"
+"Edit" = "Изменить"
