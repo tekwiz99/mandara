@@ -6,6 +6,20 @@ About → What's new shows it too.
 
 ## Unreleased
 
+Installing themes and plugins and leaving your computer locked are safer.
+
+### Fixed
+
+- **Theme, icon and app archives stay in their own folder.** An archive could
+  chain links to write files elsewhere in your home. Mandara now refuses to unpack
+  anything through a link. Thanks to @venator.
+- **Plugins, pictures and archives keep to their limits.** A plugin's 64 MiB now
+  cover all its WebAssembly memories together, an icon or cover can't make Mandara
+  read other files or wait forever, and a small archive or compressed SVG can't
+  unpack into all of your memory. Thanks to @venator.
+
+## 0.66.0 — 2026-12-26
+
 Sliders move with your music from the start, without touching how it sounds,
 your sidebar's tabs get new icons and an Edit action, and panels can have flat
 colours or a softer or stronger glass blur.
@@ -29,10 +43,6 @@ colours or a softer or stronger glass blur.
 
 ### Fixed
 
-- **Plugins, pictures and archives keep to their limits.** A plugin's 64 MiB
-  now cover all its WebAssembly memories together, an icon or cover can't make
-  Mandara read other files or wait forever, and a small archive or compressed
-  SVG can't unpack into all of your memory.
 - **Music sounds clean while a visualizer is on.** To draw the sound, Mandara
   asked for it in very short pieces, and the sound server then made your
   player and its effects work in steps just as short, which can crackle on a
