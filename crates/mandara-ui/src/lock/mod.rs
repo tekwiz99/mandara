@@ -1596,15 +1596,11 @@ fn relock_flag() -> PathBuf {
 /// Sets [`Children::relock`] and its flag on disk.
 fn set_relock(children: &mut Children, relock: bool) {
     children.relock = relock;
-    if relock {
-        write_relock_flag();
-    } else {
-        let _ = std::fs::remove_file(relock_flag());
-    }
-}
-
-fn write_relock_flag() {
     let flag = relock_flag();
+    if !relock {
+        let _ = std::fs::remove_file(flag);
+        return;
+    }
     let written = flag.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&flag, ""));
     if let Err(err) = written {
         tracing::warn!("lock screen: a restart of the shell would forget the lock asked for ({}: {err})", flag.display());
@@ -1803,12 +1799,10 @@ fn locker_gone(own: bool) {
         if adopt::marker_locker().is_none() {
             let _ = std::fs::remove_file(locked_marker());
         }
-        // The flag stays until the next locker runs: see [`relock_now`].
-        let relock = std::mem::take(&mut c.relock);
-        if !relock {
-            set_relock(&mut c, false);
-        }
-        (relock, false)
+        // Its flag stays until the next locker runs (see [`relock_now`]), and
+        // one left by a locker that couldn't be supervised stays for the next
+        // shell: only a locker that runs removes it.
+        (std::mem::take(&mut c.relock), false)
     });
     if newer {
         return;
@@ -1916,11 +1910,8 @@ pub fn lock_with_grace(grace: Option<Duration>) -> Result<bool, String> {
             let _ = child.kill();
             let _ = child.wait();
         }
+        // A relock it answered stays on disk: the next shell tries again.
         locker_gone(true);
-        // The next shell tries again.
-        if relock_pending {
-            write_relock_flag();
-        }
         return Err(format!("{}: {err}", t("Could not start the lock screen")));
     }
     // Unless a newer one was asked for meanwhile.
