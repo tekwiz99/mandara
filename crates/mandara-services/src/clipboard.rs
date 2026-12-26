@@ -1125,6 +1125,15 @@ pub fn serve(bytes: Vec<u8>, mime: Option<String>) -> Result<(), String> {
 /// Like [`serve`], offering the same data in several MIME types at once
 /// (copied files: a URI list, GNOME's form and plain paths).
 pub fn serve_all(sources: Vec<(Vec<u8>, Option<String>)>) -> Result<(), String> {
+    serve_if(sources, Box::new(|| true)).map(drop)
+}
+
+/// Asked right before the clipboard is taken: whether it still should be.
+type Wanted = Box<dyn FnOnce() -> bool + Send>;
+
+/// [`serve_all`] unless it is no longer `wanted` once everything is ready
+/// to be offered. Returns whether it was.
+fn serve_if(sources: Vec<(Vec<u8>, Option<String>)>, wanted: Wanted) -> Result<bool, String> {
     use wl_clipboard_rs::copy::{MimeSource, MimeType, Options, Source};
     let (tx, rx) = mpsc::channel();
     std::thread::Builder::new()
@@ -1142,11 +1151,15 @@ pub fn serve_all(sources: Vec<(Vec<u8>, Option<String>)>) -> Result<(), String> 
                     },
                 })
                 .collect();
+            if !wanted() {
+                let _ = tx.send(Ok(false));
+                return;
+            }
             // Preparing takes the selection; serving blocks until another
             // app replaces it. Report success / failure right after taking it.
             match opts.prepare_copy_multi(sources) {
                 Ok(prepared) => {
-                    let _ = tx.send(Ok(()));
+                    let _ = tx.send(Ok(true));
                     if let Err(err) = prepared.serve() {
                         tracing::warn!("clipboard serve failed: {err}");
                     }
@@ -1161,19 +1174,24 @@ pub fn serve_all(sources: Vec<(Vec<u8>, Option<String>)>) -> Result<(), String> 
     rx.recv().map_err(|_| t("The clipboard thread failed").to_string())?
 }
 
-fn restore(entry: &ClipEntry, paste: bool) -> Result<String, String> {
-    match &entry.content {
-        ClipContent::Text { text } => serve(text.clone().into_bytes(), None)?,
-        ClipContent::TextFile { path, .. } => serve(std::fs::read(path).map_err(|e| e.to_string())?, None)?,
-        ClipContent::Image { path, mime } => serve(std::fs::read(path).map_err(|e| e.to_string())?, Some(mime.clone()))?,
+/// Offers `entry` again, unless it is no longer `wanted` when its content
+/// has been read.
+fn restore(entry: &ClipEntry, paste: bool, wanted: Wanted) -> Result<String, String> {
+    let sources = match &entry.content {
+        ClipContent::Text { text } => vec![(text.clone().into_bytes(), None)],
+        ClipContent::TextFile { path, .. } => vec![(std::fs::read(path).map_err(|e| e.to_string())?, None)],
+        ClipContent::Image { path, mime } => vec![(std::fs::read(path).map_err(|e| e.to_string())?, Some(mime.clone()))],
         ClipContent::Files { uris } => {
             let paths = entry.file_paths().iter().map(|p| p.to_string_lossy().into_owned()).collect::<Vec<_>>().join("\n");
-            serve_all(vec![
+            vec![
                 (uris.join("\r\n").into_bytes(), Some(URI_LIST.into())),
                 (format!("copy\n{}", uris.join("\n")).into_bytes(), Some(GNOME_FILES.into())),
                 (paths.into_bytes(), Some("text/plain;charset=utf-8".into())),
-            ])?
+            ]
         }
+    };
+    if !serve_if(sources, wanted)? {
+        return Ok("replaced".into());
     }
     if paste {
         // Give the launcher/panel time to release keyboard focus.
@@ -1380,11 +1398,13 @@ pub fn spawn_clipboard_service_with(config: &ClipboardConfig) -> ClipboardServic
         events,
         Some(events_tx),
         KEEP_AFTER_CLEAR_DELAY,
-        Arc::new(|entry, paste| restore(&entry, paste)),
+        Arc::new(restore),
     )
 }
 
-#[allow(clippy::too_many_arguments)]
+/// Offers an entry again ([`restore`]); tests stand in for it.
+type Restore = Arc<dyn Fn(&ClipEntry, bool, Wanted) -> Result<String, String> + Send + Sync>;
+
 fn spawn_clipboard_actor(
     start_policy: ClipboardPolicy,
     clear_on_start: bool,
@@ -1393,7 +1413,7 @@ fn spawn_clipboard_actor(
     mut events: async_channel::Receiver<watch::Event>,
     watch_tx: Option<async_channel::Sender<watch::Event>>,
     keep_delay: Duration,
-    restore_fn: Arc<dyn Fn(ClipEntry, bool) -> Result<String, String> + Send + Sync>,
+    restore_fn: Restore,
 ) -> ClipboardService {
     let (tx, updates) = async_channel::bounded(UPDATE_QUEUE);
     let (commands, rx) = async_channel::bounded::<Envelope<ClipboardCommand>>(COMMAND_QUEUE);
@@ -1433,7 +1453,7 @@ fn spawn_clipboard_actor(
                         ClipboardCommand::Restore { id, paste } => match entries.iter().find(|e| e.id == id).cloned() {
                             Some(entry) => {
                                 let restore_fn = restore_fn.clone();
-                                let res = crate::runtime::unblock(move || restore_fn(entry, paste)).await;
+                                let res = crate::runtime::unblock(move || restore_fn(&entry, paste, Box::new(|| true))).await;
                                 if res.is_ok() {
                                     keep.on_claimed();
                                     keep_timer.set(crate::runtime::sleep(SAVE_IDLE).fuse());
@@ -1583,14 +1603,10 @@ fn spawn_clipboard_actor(
                     if let Some((generation, last)) = keep.take_ready(&policy, live_gen, &entries) {
                         let shared_for_restore = shared.clone();
                         let restore_fn = restore_fn.clone();
-                        if let Err(err) = crate::runtime::unblock(move || {
-                            if current_selection_gen(&shared_for_restore) != generation {
-                                return Ok(String::new());
-                            }
-                            restore_fn(last, false)
-                        })
-                        .await
-                        {
+                        // Reading a long text or a picture takes a moment, in
+                        // which something else may have been copied.
+                        let wanted: Wanted = Box::new(move || current_selection_gen(&shared_for_restore) == generation);
+                        if let Err(err) = crate::runtime::unblock(move || restore_fn(&last, false, wanted)).await {
                             tracing::debug!("clipboard: keeping the last copy failed: {err}");
                         }
                     }
@@ -2175,6 +2191,19 @@ mod tests {
         assert!(e3.matches("ος", &[]));
     }
 
+    /// Asked only once the content is there, and the clipboard is then left
+    /// alone (no compositor is needed to get this far).
+    #[test]
+    fn a_copy_no_longer_wanted_is_not_offered() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("long.txt");
+        let mut entry = text("long");
+        entry.content = ClipContent::TextFile { path: path.clone(), preview: String::new(), bytes: 4, chars: 4, lines: 1 };
+        assert!(restore(&entry, true, Box::new(|| panic!("asked before it was read"))).is_err());
+        std::fs::write(&path, "long").unwrap();
+        assert_eq!(restore(&entry, true, Box::new(|| false)).as_deref(), Ok("replaced"));
+    }
+
     #[test]
     fn keep_after_clear_skips_transient_clears_and_unrecorded_selections() {
         let mut policy = ClipboardPolicy { keep_from_closed_apps: true, ..ClipboardPolicy::default() };
@@ -2234,6 +2263,9 @@ mod tests {
         let (events_tx, events_rx) = async_channel::bounded::<watch::Event>(EVENT_QUEUE);
         let restored: Arc<Mutex<Vec<u64>>> = Arc::new(Mutex::new(Vec::new()));
         let restored_cb = restored.clone();
+        let shared_cb = shared.clone();
+        let d = text("read slowly");
+        let slow = d.id;
         let keep_delay = Duration::from_millis(40);
 
         let handle = spawn_clipboard_actor(
@@ -2244,8 +2276,14 @@ mod tests {
             events_rx,
             None,
             keep_delay,
-            Arc::new(move |entry, _paste| {
-                restored_cb.lock().unwrap().push(entry.id);
+            Arc::new(move |entry, _paste, wanted| {
+                if entry.id == slow {
+                    // Something is copied while its content is being read.
+                    shared_cb.lock().unwrap().selection_gen += 1;
+                }
+                if wanted() {
+                    restored_cb.lock().unwrap().push(entry.id);
+                }
                 Ok("copied".into())
             }),
         );
@@ -2344,6 +2382,17 @@ mod tests {
             let _ = handle.request(ClipboardCommand::Restore { id: b.id, paste: false }).recv().await.unwrap();
             crate::runtime::sleep(keep_delay * 3).await;
             assert_eq!(*restored.lock().unwrap(), vec![b.id, b.id], "manual restore must cancel pending keep_timer for the previous entry");
+
+            // 8) A copy that arrives while the kept one is being read stays.
+            bump_gen();
+            events_tx.send(watch::Event::Claimed).await.unwrap();
+            events_tx.send(watch::Event::Entry(d.clone())).await.unwrap();
+            let _ = handle.updates.recv().await.unwrap();
+            let slow_clear = bump_gen();
+            events_tx.send(watch::Event::Cleared(slow_clear)).await.unwrap();
+            crate::runtime::sleep(keep_delay * 3).await;
+            assert_eq!(current_selection_gen(&shared), slow_clear + 1, "it was read");
+            assert_eq!(restored.lock().unwrap().len(), 2, "the newer copy was overwritten");
         });
     }
 
