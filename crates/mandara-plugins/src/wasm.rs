@@ -933,7 +933,7 @@ pub fn inspect(dirs: &[(PathBuf, Source)]) -> Vec<FolderReport> {
     let mut reports = Vec::new();
     for (dir, source) in dirs {
         let mut report = FolderReport { dir: dir.clone(), source: *source, exists: dir.is_dir(), entries: Vec::new() };
-        let mut subdirs: Vec<PathBuf> = std::fs::read_dir(dir).map(|e| e.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect()).unwrap_or_default();
+        let mut subdirs: Vec<PathBuf> = std::fs::read_dir(dir).map(|e| e.flatten().map(|e| e.path()).filter(|p| p.is_dir() && !hidden(p)).collect()).unwrap_or_default();
         subdirs.sort();
         for plugin_dir in subdirs {
             let manifest = plugin_dir.join("plugin.toml");
@@ -958,6 +958,11 @@ pub fn inspect(dirs: &[(PathBuf, Source)]) -> Vec<FolderReport> {
         reports.push(report);
     }
     reports
+}
+
+/// Dot-named folders are installs in progress, not plugins.
+fn hidden(dir: &Path) -> bool {
+    dir.file_name().is_some_and(|name| name.as_encoded_bytes().starts_with(b"."))
 }
 
 /// Every plugin found in [`plugin_dirs`] (first occurrence of an id wins).

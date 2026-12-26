@@ -17,6 +17,11 @@ Installing themes and plugins and leaving your computer locked are safer.
   cover all its WebAssembly memories together, an icon or cover can't make Mandara
   read other files or wait forever, and a small archive or compressed SVG can't
   unpack into all of your memory. Thanks to @venator.
+- **A plugin can't take over another one's permissions.** A plugin id now belongs
+  to the repository it was installed from. One from elsewhere with the same id is
+  refused while the first is installed, and after you uninstall it starts without
+  the first one's permissions, settings or data, which are kept aside. Thanks to
+  @venator.
 
 ## 0.66.0 — 2026-12-26
 
