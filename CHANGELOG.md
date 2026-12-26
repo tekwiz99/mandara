@@ -6,11 +6,15 @@ About → What's new shows it too.
 
 ## Unreleased
 
+Looks keep their clock and cards apart in Arabic, Persian and Urdu, and long
+login messages stay on their card.
+
 ### Fixed
 
 - **In Arabic, Persian and Urdu, a Look's calendar no longer covers its
   clock.** The clock, monitor and calligraphy now move to the other side
   together with the cards. Anything you moved yourself stays where you put it.
+- **Long messages on the Material login stay on their card.**
 
 ## 0.66.0 — 2026-12-26
 
