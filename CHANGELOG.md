@@ -22,6 +22,10 @@ Installing themes and plugins and leaving your computer locked are safer.
   refused while the first is installed, and after you uninstall it starts without
   the first one's permissions, settings or data, which are kept aside. Thanks to
   @venator.
+- **The lock grace period ends when the computer sleeps.** With a grace period
+  set, a laptop that slept right after locking itself could wake up and unlock
+  without the password. Sleep, or locking the screen yourself, now ends it, even
+  in the moment it is unlocking. Thanks to @venator.
 
 ## 0.66.0 — 2026-12-26
 

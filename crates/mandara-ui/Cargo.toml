@@ -27,7 +27,7 @@ unicode-segmentation = "1.13"
 chrono.workspace = true
 tracing.workspace = true
 anyhow.workspace = true
-rustix = { workspace = true, features = ["event"] }
+rustix = { workspace = true, features = ["event", "time"] }
 image.workspace = true
 # Compressed icons (.svgz), unpacked up to a limit.
 flate2.workspace = true
