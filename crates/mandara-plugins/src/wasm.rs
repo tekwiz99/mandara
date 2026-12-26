@@ -21,6 +21,7 @@ use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
 
 mod broker;
 mod catalogs;
+mod limits;
 mod storage;
 pub use broker::{DROPPED_REPLY, ImageEntry, ImageOrigin, Request, asset_path, is_image};
 pub use catalogs::PluginCatalogs;
@@ -196,15 +197,15 @@ pub(crate) fn engine() -> Result<&'static Engine> {
     Ok(ENGINE.get_or_init(|| engine))
 }
 
-/// Most linear memory one plugin may use: plenty for a widget, and a
-/// runaway plugin can't take the shell's memory with it.
+/// Most linear memory one plugin may use, all its memories together: plenty
+/// for a widget, and a runaway plugin can't take the shell's memory with it.
 pub const MAX_PLUGIN_MEMORY: usize = 64 * 1024 * 1024;
 /// WASI's poll interface, as wasmtime-wasi links it.
 const WASI_POLL: &str = "wasi:io/poll@0.2.12";
 
 pub struct HostState {
     wasi: WasiCtx,
-    limits: wasmtime::StoreLimits,
+    limits: limits::PluginLimits,
     table: ResourceTable,
     id: String,
     dir: PathBuf,
@@ -304,12 +305,6 @@ impl mandara::plugin::host::Host for HostState {
         self.i18n.translate_owned(text)
     }
 }
-
-/// Instances, tables and table entries one plugin may create (a component
-/// is a handful of core instances; generous, but bounded).
-const MAX_INSTANCES: usize = 64;
-const MAX_TABLES: usize = 64;
-const MAX_TABLE_ELEMENTS: usize = 100_000;
 
 /// Plugins can't block: WASI's waits return at once. The time limit (epoch
 /// interruption) only stops WebAssembly code, so a sleep or a poll inside
@@ -460,7 +455,7 @@ impl WasmPlugin {
         let state = HostState {
             // No preopens, env, args or network: an empty sandbox.
             wasi: WasiCtxBuilder::new().build(),
-            limits: wasmtime::StoreLimitsBuilder::new().memory_size(MAX_PLUGIN_MEMORY).instances(MAX_INSTANCES).tables(MAX_TABLES).table_elements(MAX_TABLE_ELEMENTS).trap_on_grow_failure(true).build(),
+            limits: limits::PluginLimits::new(),
             table: ResourceTable::new(),
             id: id.to_string(),
             dir: plugin_dir.to_path_buf(),
