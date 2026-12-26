@@ -1799,12 +1799,10 @@ fn locker_gone(own: bool) {
         if adopt::marker_locker().is_none() {
             let _ = std::fs::remove_file(locked_marker());
         }
-        // The flag stays until the next locker runs: see [`relock_now`].
-        let relock = std::mem::take(&mut c.relock);
-        if !relock {
-            set_relock(&mut c, false);
-        }
-        (relock, false)
+        // Its flag stays until the next locker runs (see [`relock_now`]), and
+        // one left by a locker that couldn't be supervised stays for the next
+        // shell: only a locker that runs removes it.
+        (std::mem::take(&mut c.relock), false)
     });
     if newer {
         return;
@@ -1883,7 +1881,9 @@ pub fn lock_with_grace(grace: Option<Duration>) -> Result<bool, String> {
     }
     let child = command.spawn().map_err(|e| format!("{}: {e}", t("Could not start the lock screen")))?;
     children.real = true;
-    set_relock(&mut children, false);
+    // A relock this lock answers is forgotten on disk only once its
+    // supervisor runs (below): until then a restart must still lock.
+    let relock_pending = std::mem::take(&mut children.relock) || relock_flag().exists();
     drop(children);
     announce(true);
     // The supervisor thread takes the child from this slot. If the thread
@@ -1910,8 +1910,16 @@ pub fn lock_with_grace(grace: Option<Duration>) -> Result<bool, String> {
             let _ = child.kill();
             let _ = child.wait();
         }
+        // A relock it answered stays on disk: the next shell tries again.
         locker_gone(true);
         return Err(format!("{}: {err}", t("Could not start the lock screen")));
+    }
+    // Unless a newer one was asked for meanwhile.
+    if relock_pending
+        && let Ok(c) = CHILDREN.lock()
+        && !c.relock
+    {
+        let _ = std::fs::remove_file(relock_flag());
     }
     Ok(true)
 }
