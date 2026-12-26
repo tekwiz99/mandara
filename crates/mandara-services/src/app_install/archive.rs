@@ -15,6 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use mandara_i18n::{t, tf};
 
 use super::detect::{self, Format};
+use crate::bounded_tar::BoundedTar;
 
 /// Largest total an archive may unpack to.
 pub const MAX_EXTRACT_BYTES: u64 = 16 << 30;
@@ -116,7 +117,7 @@ impl<R: BufRead> Read for ZstdFrames<R> {
 /// apart), without extracting anything.
 pub fn first_entries(path: &Path, format: Format, limit: usize) -> Vec<String> {
     let Ok(reader) = tar_reader(path, format) else { return Vec::new() };
-    let mut archive = tar::Archive::new(reader);
+    let mut archive = BoundedTar::new(reader);
     let Ok(entries) = archive.entries() else { return Vec::new() };
     entries.take(limit).filter_map(|e| e.ok()).filter_map(|e| e.path().ok().map(|p| p.to_string_lossy().trim_start_matches("./").to_string())).collect()
 }
@@ -193,14 +194,14 @@ pub fn peek(path: &Path, format: Format, hint: &str) -> Result<Peek, String> {
         }
         return Ok(out);
     }
-    let mut archive = tar::Archive::new(tar_reader(path, format)?);
+    let mut archive = BoundedTar::new(tar_reader(path, format)?);
     for entry in archive.entries().map_err(|e| e.to_string())? {
         let mut entry = entry.map_err(|e| e.to_string())?;
         if !entry.header().entry_type().is_file() {
             continue;
         }
         let rel = entry.path().map_err(|e| e.to_string())?.into_owned();
-        let (size, mode) = (entry.header().size().unwrap_or(0), entry.header().mode().unwrap_or(0o644));
+        let (size, mode) = (entry.size(), entry.header().mode().unwrap_or(0o644));
         consider(&rel, size, mode, &mut entry, &mut out)?;
     }
     Ok(out)
@@ -208,7 +209,7 @@ pub fn peek(path: &Path, format: Format, hint: &str) -> Result<Peek, String> {
 
 /// The bytes of tar member `name` (at most `limit`).
 pub fn read_member(reader: Box<dyn Read + Send>, name: &str, limit: u64) -> Option<Vec<u8>> {
-    let mut archive = tar::Archive::new(reader);
+    let mut archive = BoundedTar::new(reader);
     for entry in archive.entries().ok()? {
         let mut entry = entry.ok()?;
         let path = entry.path().ok()?.to_string_lossy().trim_start_matches("./").to_string();
@@ -417,7 +418,7 @@ pub fn extract_tar_with(reader: Box<dyn Read + Send>, dest: &Path, opts: &Extrac
     let mut limits = Limits::new(opts);
     let mut written = 0u64;
     let unsafe_path = || t("The archive contains unsafe paths").to_string();
-    let mut archive = tar::Archive::new(reader);
+    let mut archive = BoundedTar::new(reader);
     for entry in archive.entries().map_err(|e| e.to_string())? {
         if cancel.load(Ordering::Relaxed) {
             return Err(t("Cancelled").to_string());
@@ -435,7 +436,7 @@ pub fn extract_tar_with(reader: Box<dyn Read + Send>, dest: &Path, opts: &Extrac
         if !opts.keeps(&rel) {
             continue;
         }
-        limits.add(entry.header().size().unwrap_or(0))?;
+        limits.add(entry.size())?;
         let out = dest.join(&rel);
         let mode = entry.header().mode().unwrap_or(0o644) & MODE_MASK;
         if passes_link(dest, &rel) {
@@ -797,5 +798,29 @@ pub mod tests {
         std::fs::write(&archive, tar_gz(&[("a/x", b"1", 0o644)], &[])).unwrap();
         let err = extract(&archive, Format::TarGz, &dir.path().join("out"), &AtomicBool::new(true), &|_| {}).unwrap_err();
         assert_eq!(err, t("Cancelled"));
+    }
+
+    /// A tar entry's size can come from a PAX record instead of its header:
+    /// the limit counts what is really unpacked.
+    #[test]
+    fn the_size_limit_counts_pax_sizes() {
+        const SIZE: usize = 4096;
+        let mut builder = tar::Builder::new(Vec::new());
+        builder.append_pax_extensions([("size", SIZE.to_string().as_bytes())]).unwrap();
+        let mut h = tar::Header::new_ustar();
+        h.set_path("big").unwrap();
+        h.set_size(1);
+        h.set_mode(0o644);
+        h.set_cksum();
+        builder.get_mut().extend_from_slice(h.as_bytes());
+        builder.get_mut().extend_from_slice(&[b'x'; SIZE]);
+        let raw = builder.into_inner().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let extract = |max_bytes: usize| {
+            let opts = ExtractOptions { max_bytes: max_bytes as u64, ..ExtractOptions::APPS };
+            extract_tar_with(Box::new(std::io::Cursor::new(raw.clone())), &dir.path().join(max_bytes.to_string()), &opts, &AtomicBool::new(false), &|_| {})
+        };
+        assert_eq!(extract(SIZE).unwrap(), SIZE as u64);
+        assert!(extract(SIZE - 1).unwrap_err().contains("too large"));
     }
 }

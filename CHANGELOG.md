@@ -13,6 +13,10 @@ Installing themes and plugins and leaving your computer locked are safer.
 - **Theme, icon and app archives stay in their own folder.** An archive could
   chain links to write files elsewhere in your home. Mandara now refuses to unpack
   anything through a link. Thanks to @venator.
+- **Plugins, pictures and archives keep to their limits.** A plugin's 64 MiB now
+  cover all its WebAssembly memories together, an icon or cover can't make Mandara
+  read other files or wait forever, and a small archive or compressed SVG can't
+  unpack into all of your memory. Thanks to @venator.
 
 ## 0.66.0 — 2026-12-26
 
