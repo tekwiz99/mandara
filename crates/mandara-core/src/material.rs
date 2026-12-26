@@ -14,7 +14,8 @@ use mandara_theme::{Color, MandaraPalette};
 
 static FLAT_COLORS: AtomicBool = AtomicBool::new(false);
 
-/// When enabled, every `oklab_gradient` flattens to a crisp solid fill (`from`).
+/// Whether [`oklab_gradient`] fills with one solid colour (`from`). Fades
+/// stay ([`is_fade`]).
 pub fn set_flat_colors(on: bool) {
     FLAT_COLORS.store(on, Ordering::Relaxed);
 }
@@ -40,10 +41,18 @@ impl ToGpui for Color {
     }
 }
 
+/// One colour at two opacities: it lets what it lies on show through on one
+/// side (the end of a list, the shade under a title). Filled with either
+/// opacity it would hide that, or not be there at all.
+fn is_fade(from: Color, to: Color) -> bool {
+    let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
+    near(from.lightness(), to.lightness()) && near(from.chroma(), to.chroma()) && (near(from.hue(), to.hue()) || near(from.chroma(), 0.0)) && !near(from.alpha(), to.alpha())
+}
+
 /// A two-stop linear gradient interpolated in Oklab on the GPU.
 /// `angle` follows CSS: `0` points up, increasing clockwise.
 pub fn oklab_gradient(angle: f32, from: Color, to: Color) -> Background {
-    if flat_colors() {
+    if flat_colors() && !is_fade(from, to) {
         return from.hsla().into();
     }
     linear_gradient(angle, linear_color_stop(from.hsla(), 0.0), linear_color_stop(to.hsla(), 1.0))
@@ -216,6 +225,17 @@ mod tests {
             assert!(Arc::ptr_eq(&a, &ink_texture(hatch)), "drawn once");
         }
         assert!(!Arc::ptr_eq(&ink_texture(false), &ink_texture(true)));
+    }
+
+    /// Flat colours must not cover the end of a list or the picture under a
+    /// title with a solid block.
+    #[test]
+    fn only_gradients_between_colours_are_flattened() {
+        let (a, b) = (Color::hex("#2ec4b6"), Color::hex("#ff6b6b"));
+        assert!(!is_fade(a, b) && !is_fade(a.with_alpha(0.2), b.with_alpha(0.1)) && !is_fade(a, a.lighten(0.05)) && !is_fade(a, a));
+        assert!(is_fade(a.with_alpha(0.0), a) && is_fade(a, a.with_alpha(0.4)));
+        let gray = |hue| Color::oklcha(0.2, 0.0, hue, 1.0);
+        assert!(is_fade(gray(10.0), gray(200.0).with_alpha(0.0)), "gray has no hue");
     }
 
     #[test]
