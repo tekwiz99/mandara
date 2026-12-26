@@ -484,32 +484,6 @@ pub fn frosted(path: &Path, sigma: f32) -> Frost {
     Frost::Making
 }
 
-#[cfg(test)]
-mod frost_tests {
-    use super::*;
-
-    /// The slider's steps leave one copy behind, next to the usual one and
-    /// other wallpapers'.
-    #[test]
-    fn one_copy_of_a_chosen_strength_is_kept() {
-        let dir = tempfile::tempdir().unwrap();
-        let wall = dir.path().join("wall.png");
-        std::fs::write(&wall, b"x").unwrap();
-        let names = [GLASS_BLUR_PX, 4.0, 4.5].map(|sigma| frost_file(&wall, sigma).file_name().unwrap().to_owned());
-        assert_eq!(names.iter().collect::<HashSet<_>>().len(), 3);
-        let files = names.map(|name| dir.path().join(name));
-        let other = dir.path().join("0123456789abcdef-40800000.png");
-        for file in files.iter().chain([&other]) {
-            std::fs::write(file, b"x").unwrap();
-        }
-        drop_other_strengths(&files[0]);
-        assert!(files.iter().all(|file| file.exists()));
-        drop_other_strengths(&files[2]);
-        assert_eq!(files.each_ref().map(|file| file.exists()), [true, false, true]);
-        assert!(other.exists() && wall.exists());
-    }
-}
-
 /// Largest copy shared with the login screen (it fills the screen with
 /// a gentle zoom; 1440p covers it without a multi-megabyte file).
 const LOGIN_SHARE_MAX: (u32, u32) = (2560, 1600);
@@ -4779,6 +4753,27 @@ impl Render for PickerView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The slider's steps leave one copy behind, next to the usual one and
+    /// other wallpapers'.
+    #[test]
+    fn one_copy_of_a_chosen_strength_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let wall = dir.path().join("wall.png");
+        std::fs::write(&wall, b"x").unwrap();
+        let names = [GLASS_BLUR_PX, 4.0, 4.5].map(|sigma| frost_file(&wall, sigma).file_name().unwrap().to_owned());
+        assert_eq!(names.iter().collect::<HashSet<_>>().len(), 3);
+        let files = names.map(|name| dir.path().join(name));
+        let other = dir.path().join("0123456789abcdef-40800000.png");
+        for file in files.iter().chain([&other]) {
+            std::fs::write(file, b"x").unwrap();
+        }
+        drop_other_strengths(&files[0]);
+        assert!(files.iter().all(|file| file.exists()));
+        drop_other_strengths(&files[2]);
+        assert_eq!(files.each_ref().map(|file| file.exists()), [true, false, true]);
+        assert!(other.exists() && wall.exists());
+    }
 
     /// GPUI-painted visualizers on a covered output: the spectrum is asked
     /// for when widgets keep animating while covered (else the bars stay

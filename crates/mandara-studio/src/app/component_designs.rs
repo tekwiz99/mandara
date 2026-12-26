@@ -227,7 +227,7 @@ pub(super) fn preset_name(preset: ComponentPreset) -> &'static str {
 }
 
 /// Settings the presets card shows under its tiles.
-const PRESET_ROWS: &[&str] = &["/looks/keep_components"];
+const PRESET_ROWS: &[&str] = &["/theme/adjustments/flat_colors", "/looks/keep_components"];
 
 /// The component whose design setting is `path`.
 pub(super) fn by_path(path: &str) -> Option<&'static Component> {
