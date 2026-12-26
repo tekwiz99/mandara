@@ -165,6 +165,8 @@ pub struct ShellView {
     applied: Option<LayoutKey>,
 
     panel: SpringValue<Bounds<Pixels>>,
+    /// The panel's size when it set out for its present target.
+    panel_from: gpui::Size<Pixels>,
     panel_slot: Option<(usize, usize)>,
     panel_visible: bool,
     panel_entered: bool,
@@ -227,6 +229,8 @@ pub struct ShellView {
     stack_bottom: f32,
     /// Wheel travel over empty bar space not yet turned into a step.
     empty_scroll: f32,
+    /// The frosted wallpaper shown last.
+    frost: Option<ShownFrost>,
     /// A redraw waiting for the main menu's frosted wallpaper.
     frost_wait: Option<Task<()>>,
     /// Hot corners (and rounded screen corners).
@@ -569,6 +573,22 @@ fn edge_menu_owns(
         .any(|menu| menu.enabled && menu.edge == edge)
 }
 
+/// A frosted wallpaper on screen: the wallpaper, its copy's file and that
+/// file decoded.
+struct ShownFrost {
+    wall: std::path::PathBuf,
+    path: std::path::PathBuf,
+    image: std::sync::Arc<gpui::RenderImage>,
+}
+
+/// How far a panel's edge has swung past where it comes to rest, moving
+/// there from `from`: the content rides along with that part of the bounce.
+/// Zero until the edge gets there, so the morph uncovers content that is
+/// already in place, and so it stays put when an open panel changes size.
+fn overshoot(from: f32, rest: f32, now: f32) -> f32 {
+    if from <= rest { (now - rest).max(0.0) } else { (now - rest).min(0.0) }
+}
+
 /// The direction a panel opens from: out of the bar it came from.
 fn panel_origin(vertical: bool, right: bool, bottom: bool) -> (f32, f32) {
     match (vertical, right, bottom) {
@@ -787,6 +807,7 @@ impl ShellView {
             backdrop: SpringValue::new(zero, spring),
             applied: None,
             panel: SpringValue::new(zero, PANEL_SPRING),
+            panel_from: zero.size,
             panel_slot: None,
             panel_visible: false,
             panel_entered: false,
@@ -822,6 +843,7 @@ impl ShellView {
             stack_top: 0.0,
             stack_bottom: 0.0,
             empty_scroll: 0.0,
+            frost: None,
             frost_wait: None,
             corners: crate::corners::HotCorners::new(
                 monitor_for_corners,
@@ -1815,15 +1837,31 @@ impl ShellView {
             Some(&self.monitor),
             cfg.theme.mode.is_dark(),
         )?;
-        let sigma = if cfg.panels.surface_blur == mandara_config::surfaces::SurfaceBlur::Frost {
-            cfg.panels.blur_intensity()
-        } else {
-            9.0
-        };
-        match crate::wallpaper::frosted_with_sigma(&wall, sigma) {
-            crate::wallpaper::Frost::Ready(path) => window
-                .use_asset::<gpui::ImgResourceLoader>(&gpui::Resource::Path(path.into()), cx)?
-                .ok(),
+        // The last copy stays while one with another strength is on its way,
+        // so moving the slider never flashes the menu solid.
+        let last = self.frost.as_ref().filter(|frost| frost.wall == wall).map(|frost| frost.image.clone());
+        match crate::wallpaper::frosted(&wall, cfg.panels.glass_blur()) {
+            crate::wallpaper::Frost::Ready(path) => match window
+                .use_asset::<gpui::ImgResourceLoader>(&gpui::Resource::Path(path.as_path().into()), cx)
+            {
+                Some(Ok(image)) => {
+                    let shown = ShownFrost { wall, path, image: image.clone() };
+                    let path = shown.path.clone();
+                    if let Some(old) = self.frost.replace(shown).filter(|old| old.path != path) {
+                        crate::image_cache::evict_path(&old.path, window, cx);
+                    }
+                    Some(image)
+                }
+                Some(Err(_)) => {
+                    // Another display's newer copy took its place on disk:
+                    // it is made again on the next frame that needs it.
+                    if !path.is_file() {
+                        crate::image_cache::forget_failed(&path, cx);
+                    }
+                    last
+                }
+                None => last,
+            },
             crate::wallpaper::Frost::Making => {
                 if self.frost_wait.is_none() {
                     self.frost_wait = Some(cx.spawn(async move |this, cx| {
@@ -1834,7 +1872,7 @@ impl ShellView {
                         });
                     }));
                 }
-                None
+                last
             }
             crate::wallpaper::Frost::Unavailable => None,
         }
@@ -1954,7 +1992,10 @@ impl ShellView {
                         .resized(rect_of(self.panel.target()), rect_of(expanded));
                 }
                 self.panel_slot = Some(slot);
-                self.panel.set_target(expanded);
+                let from = self.panel.value().size;
+                if self.panel.set_target(expanded) {
+                    self.panel_from = from;
+                }
             }
             None if self.panel_visible => {
                 // Popped out into a floating card, which lifts off it, or
@@ -2601,6 +2642,13 @@ impl Render for ShellView {
             } else {
                 None
             };
+        // No glass left to show it on.
+        if !cfg.panels.menu_translucent
+            && !cfg.side_bars.glass
+            && let Some(old) = self.frost.take()
+        {
+            crate::image_cache::evict_path(&old.path, window, cx);
+        }
         let (panel_open, panel_pinned) = {
             let shell_state = self.shell.read(cx);
             (
@@ -4377,24 +4425,22 @@ impl Render for ShellView {
             let content_h = target
                 .height
                 .min((expanded.height - px(pad * 2.0)).max(px(0.0)));
-            // Keep inner content riding the exact same spring displacement
-            // as the outer drawer (including overshoot) so the whole panel
-            // moves as one physical surface instead of leaving content frozen.
-            let spring_dh = b.size.height - expanded.height;
-            let spring_dw = b.size.width - expanded.width;
+            // Pinned to the bar-side edge so the morph reveals it from the
+            // bar: its top (top bar), bottom (bottom bar) or side (side bar).
+            // Past its resting size the panel bounces, and the content with
+            // it, as one surface.
+            let swing = |from: Pixels, rest: Pixels, now: Pixels| px(overshoot(from.into(), rest.into(), now.into()));
             let content_top = if p_vertical {
                 (b.size.height - content_h) / 2.0
-            } else if p_bottom {
-                px(pad)
             } else {
-                px(pad) + spring_dh
+                let swing = swing(self.panel_from.height, expanded.height, b.size.height);
+                if p_bottom { b.size.height - content_h - px(pad) - swing } else { px(pad) + swing }
             };
             let content_left = if !p_vertical {
                 (b.size.width - content_w) / 2.0
-            } else if p_right {
-                px(pad)
             } else {
-                px(pad) + spring_dw
+                let swing = swing(self.panel_from.width, expanded.width, b.size.width);
+                if p_right { b.size.width - content_w - px(pad) - swing } else { px(pad) + swing }
             };
             // Choreography: the content enters from its direction and
             // trails the morph (clipped by the panel; none at rest).
@@ -4454,9 +4500,6 @@ impl Render for ShellView {
                     .child(
                         div()
                             .absolute()
-                            // Content is pinned to the bar-side edge so the
-                            // morph reveals it from the bar (mirrored for a
-                            // bottom bar: anchored to the panel's bottom).
                             .top(content_top)
                             .left(content_left)
                             .w(content_w)
@@ -5335,6 +5378,18 @@ fn panel_opacity(base: f32, opacity: f32, over_sidebar: bool) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn content_follows_only_the_bounce() {
+        // Opening: still while it is uncovered, along with the bounce, at rest.
+        assert_eq!([30.0, 300.0, 520.0].map(|now| overshoot(30.0, 520.0, now)), [0.0; 3]);
+        assert_eq!(overshoot(30.0, 520.0, 531.0), 11.0);
+        assert_eq!(overshoot(30.0, 520.0, 516.0), 0.0);
+        // An open panel growing by 100 or shrinking by it.
+        assert_eq!(overshoot(400.0, 500.0, 400.0), 0.0);
+        assert_eq!(overshoot(500.0, 400.0, 500.0), 0.0);
+        assert_eq!(overshoot(500.0, 400.0, 394.0), -6.0);
+    }
 
     #[test]
     fn an_edge_menu_hold_survives_the_overlay_and_ends_off_the_strip() {
