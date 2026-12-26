@@ -33,9 +33,15 @@ fn relocks_after(mut locker: Child) {
     let heard = mandara_ui::lock::subscribe();
     locker.kill().unwrap();
     locker.wait().unwrap();
+    hears(&heard, &[false, true]);
+}
+
+/// Waits until the shell has announced `expected` (lock and unlock events)
+/// and the locker it started has ended.
+fn hears(heard: &async_channel::Receiver<bool>, expected: &[bool]) {
     let started = Instant::now();
     let mut events = Vec::new();
-    while !events.ends_with(&[false, true]) {
+    while !events.ends_with(expected) {
         assert!(started.elapsed() < DEADLINE, "no new lock after the unlock (heard {events:?})");
         match heard.try_recv() {
             Ok(locked) => events.push(locked),
@@ -93,12 +99,23 @@ fn explicit_request_ends_the_grace() {
     // is on disk, the marker not yet removed, and the new shell knows
     // nothing. It takes the locker over and still locks once it is gone.
     let locker = stand_in(runtime.path());
-    std::fs::write(&marker, locker.id().to_string()).unwrap();
-    std::fs::write(&claim, locker.id().to_string()).unwrap();
+    let gone = locker.id();
+    std::fs::write(&marker, gone.to_string()).unwrap();
+    std::fs::write(&claim, gone.to_string()).unwrap();
     std::fs::write(&relock, "").unwrap();
     mandara_ui::lock::recover();
     assert!(relock.exists() && !marker.exists());
     assert!(mandara_ui::lock::is_locked());
     relocks_after(locker);
+    assert!(!relock.exists());
+
+    // It restarted once that locker was gone, before the next one started:
+    // only the relock and the claim of a locker that has ended are left.
+    // The new shell locks.
+    std::fs::write(&claim, gone.to_string()).unwrap();
+    std::fs::write(&relock, "").unwrap();
+    let heard = mandara_ui::lock::subscribe();
+    mandara_ui::lock::recover();
+    hears(&heard, &[true]);
     assert!(!relock.exists());
 }

@@ -1799,16 +1799,34 @@ fn locker_gone(own: bool) {
         if adopt::marker_locker().is_none() {
             let _ = std::fs::remove_file(locked_marker());
         }
-        let relock = c.relock;
-        set_relock(&mut c, false);
+        // The flag stays until the next locker runs: see [`relock_now`].
+        let relock = std::mem::take(&mut c.relock);
+        if !relock {
+            set_relock(&mut c, false);
+        }
         (relock, false)
     });
     if newer {
         return;
     }
     announce(false);
-    if relock && let Err(err) = lock_now() {
-        tracing::error!("lock screen: {err}");
+    if relock {
+        relock_now();
+    }
+}
+
+/// Locks as was asked while a locker was unlocking. Its flag stays on disk
+/// until a new locker runs, or another one holds the lock, so a shell that
+/// restarts before then still locks. When the locker can't be started it
+/// stays too, and the next shell tries again.
+fn relock_now() {
+    match lock_now() {
+        Ok(_) => {
+            if CHILDREN.lock().is_ok_and(|c| !c.relock) {
+                let _ = std::fs::remove_file(relock_flag());
+            }
+        }
+        Err(err) => tracing::error!("lock screen: {err}"),
     }
 }
 
@@ -1931,10 +1949,8 @@ pub fn recover() {
     adopt::adopt_running_locker();
     // Asked again: the locker is watched if it still runs, and the session
     // is locked if it doesn't.
-    if std::fs::remove_file(relock_flag()).is_ok()
-        && let Err(err) = lock_now()
-    {
-        tracing::error!("lock screen: {err}");
+    if relock_flag().exists() {
+        relock_now();
     }
 }
 
