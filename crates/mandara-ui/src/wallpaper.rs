@@ -9,6 +9,7 @@ use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use gpui::{
@@ -17,6 +18,7 @@ use gpui::{
     StyledImage as _, Window, div, img, point, prelude::FluentBuilder as _, px,
 };
 use mandara_config::ConfigStore;
+use mandara_config::surfaces::defaults::GLASS_BLUR_PX;
 use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui};
 use mandara_i18n::{t, tf};
 use mandara_services::wallhaven::{self, Wall};
@@ -397,7 +399,6 @@ pub fn open_still(path: &Path) -> Result<std::sync::Arc<image::DynamicImage>, St
 
 /// Width of the frosted copy (the GPU stretches it; the blur hides it).
 const FROSTED_W: u32 = 640;
-const FROSTED_SIGMA: f32 = 9.0;
 
 /// Where the frosted copy of a wallpaper stands ([`frosted`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -413,59 +414,100 @@ pub enum Frost {
 /// Frosted copies that could not be made (not retried until forgotten).
 static FROST_FAILED: std::sync::Mutex<Option<HashSet<PathBuf>>> = std::sync::Mutex::new(None);
 
-/// A small, heavily blurred copy of `path` for frosted glass (the main
-/// menu): its cached file when it exists, else made once in the background
-/// (callers redraw shortly and ask again).
-pub fn frosted(path: &Path) -> Frost {
-    frosted_with_sigma(path, FROSTED_SIGMA)
-}
+/// Whether a frosted copy is being made. One at a time: each decodes the
+/// whole wallpaper, and moving the strength's slider asks for many.
+static FROST_BUSY: AtomicBool = AtomicBool::new(false);
 
-/// Like [`frosted`], with a configurable Gaussian blur `sigma` (px).
-/// Cached per `(path, mtime, sigma.to_bits())` so changing intensity regenerates cleanly.
-pub fn frosted_with_sigma(path: &Path, sigma: f32) -> Frost {
-    use std::collections::HashSet;
-    use std::sync::Mutex;
-    static MAKING: Mutex<Option<HashSet<PathBuf>>> = Mutex::new(None);
-    let sigma = if sigma.is_finite() { sigma.clamp(0.0, 30.0) } else { FROSTED_SIGMA };
+/// The file of `path`'s copy blurred by `sigma`. The one blurred as designed
+/// has the wallpaper's name alone, any other the strength after it.
+fn frost_file(path: &Path, sigma: f32) -> PathBuf {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     path.hash(&mut h);
     std::fs::metadata(path).and_then(|m| m.modified()).ok().hash(&mut h);
-    sigma.to_bits().hash(&mut h);
-    let out = mandara_config::paths::cache_dir().join("frosted").join(format!("{:016x}.png", h.finish()));
+    let wallpaper = h.finish();
+    let name = if sigma == GLASS_BLUR_PX { format!("{wallpaper:016x}.png") } else { format!("{wallpaper:016x}-{:08x}.png", sigma.to_bits()) };
+    mandara_config::paths::cache_dir().join("frosted").join(name)
+}
+
+/// Removes the copies of the same wallpaper with another chosen strength:
+/// every step of the slider would leave one behind.
+fn drop_other_strengths(out: &Path) {
+    let Some((wallpaper, _)) = out.file_name().and_then(|name| name.to_str()).and_then(|name| name.split_once('-')) else { return };
+    let Some(files) = out.parent().and_then(|dir| std::fs::read_dir(dir).ok()) else { return };
+    for file in files.flatten().map(|file| file.path()).filter(|file| file != out) {
+        if file.file_name().and_then(|name| name.to_str()).and_then(|name| name.split_once('-')).is_some_and(|(other, _)| other == wallpaper) {
+            let _ = std::fs::remove_file(file);
+        }
+    }
+}
+
+/// A small copy of `path`, blurred by `sigma`, for frosted glass (the main
+/// menu, the side bars): its cached file when it exists, else made once in
+/// the background (callers redraw shortly and ask again).
+pub fn frosted(path: &Path, sigma: f32) -> Frost {
+    /// Lets the next copy start however this one ended.
+    struct Done;
+    impl Drop for Done {
+        fn drop(&mut self) {
+            FROST_BUSY.store(false, Ordering::Release);
+        }
+    }
+    let out = frost_file(path, sigma);
     if out.is_file() {
         return Frost::Ready(out);
     }
     if FROST_FAILED.lock().ok().is_some_and(|f| f.as_ref().is_some_and(|f| f.contains(&out))) {
         return Frost::Unavailable;
     }
-    let Ok(mut making) = MAKING.lock() else { return Frost::Unavailable };
-    if !making.get_or_insert_with(HashSet::new).insert(out.clone()) {
+    if FROST_BUSY.swap(true, Ordering::AcqRel) {
         return Frost::Making;
     }
+    let done = Done;
     let src = path.to_path_buf();
     std::thread::spawn(move || {
+        let _done = done;
         let made = (|| -> Result<(), String> {
-            let img = open_still(&src)?.thumbnail(FROSTED_W, FROSTED_W).to_rgb8();
-            let out_img = if sigma > 0.0 {
-                image::imageops::blur(&img, sigma)
-            } else {
-                img
-            };
-            cache::write(&out, |writer| image::DynamicImage::ImageRgb8(out_img).write_to(writer, image::ImageFormat::Png).map_err(|e| e.to_string()))
+            let small = open_still(&src)?.thumbnail(FROSTED_W, FROSTED_W).to_rgb8();
+            let blurred = if sigma > 0.0 { image::imageops::blur(&small, sigma) } else { small };
+            cache::write(&out, |writer| image::DynamicImage::ImageRgb8(blurred).write_to(writer, image::ImageFormat::Png).map_err(|e| e.to_string()))
         })();
-        if let Err(e) = made {
-            tracing::debug!("frosted wallpaper: {e}");
-            if let Ok(mut f) = FROST_FAILED.lock() {
-                f.get_or_insert_with(HashSet::new).insert(out.clone());
-            }
-        }
-        if let Ok(mut m) = MAKING.lock() {
-            if let Some(set) = m.as_mut() {
-                set.remove(&out);
+        match made {
+            Ok(()) => drop_other_strengths(&out),
+            Err(e) => {
+                tracing::debug!("frosted wallpaper: {e}");
+                if let Ok(mut f) = FROST_FAILED.lock() {
+                    f.get_or_insert_with(HashSet::new).insert(out);
+                }
             }
         }
     });
     Frost::Making
+}
+
+#[cfg(test)]
+mod frost_tests {
+    use super::*;
+
+    /// The slider's steps leave one copy behind, next to the usual one and
+    /// other wallpapers'.
+    #[test]
+    fn one_copy_of_a_chosen_strength_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let wall = dir.path().join("wall.png");
+        std::fs::write(&wall, b"x").unwrap();
+        let names = [GLASS_BLUR_PX, 4.0, 4.5].map(|sigma| frost_file(&wall, sigma).file_name().unwrap().to_owned());
+        assert_eq!(names.iter().collect::<HashSet<_>>().len(), 3);
+        let files = names.map(|name| dir.path().join(name));
+        let other = dir.path().join("0123456789abcdef-40800000.png");
+        for file in files.iter().chain([&other]) {
+            std::fs::write(file, b"x").unwrap();
+        }
+        drop_other_strengths(&files[0]);
+        assert!(files.iter().all(|file| file.exists()));
+        drop_other_strengths(&files[2]);
+        assert_eq!(files.each_ref().map(|file| file.exists()), [true, false, true]);
+        assert!(other.exists() && wall.exists());
+    }
 }
 
 /// Largest copy shared with the login screen (it fills the screen with

@@ -6,6 +6,7 @@ use mandara_config::desktop::defaults::{
     LOCK_CLOCK_SCALE_RANGE, LOCK_FIELD_W_RANGE, LOCK_SHAPE_HOLD_RANGE, LOCK_VIGNETTE_RANGE, SKETCH_DRAW_RANGE, SKETCH_LINE_RANGE, SLIDESHOW_INTERVAL_RANGE, SLIDESHOW_TRANSITION_RANGE,
     VIDEO_FPS_RANGE,
 };
+use mandara_config::surfaces::ranges::GLASS_BLUR;
 use mandara_i18n::tk;
 
 use super::{Control, Section, Setting, s};
@@ -15,8 +16,8 @@ const MENU_TILE_SURFACE: &[(&str, &str)] = &[("flat", tk("Flat")), ("3d", tk("3D
 const BAR_RIGHT_CLICK: &[(&str, &str)] = &[("main-menu", tk("The bar's main menu")), ("desktop-menu", tk("The desktop's menu")), ("menu", tk("Shortcuts menu"))];
 const VIDEO_CODEC: &[(&str, &str)] = &[("auto", tk("Auto (follow the GPU)")), ("av1", "AV1"), ("vp9", "VP9"), ("h264", "H.264")];
 const VIDEO_DECODE: &[(&str, &str)] = &[("auto", tk("Auto")), ("hardware", tk("Hardware (VA-API)")), ("software", tk("Software"))];
-/// `panels.surface_blur`: native surface blur mode.
-const SURFACE_BLUR: &[(&str, &str)] = &[("solid", tk("Solid")), ("frost", tk("Frost"))];
+/// `panels.surface_blur`: the blur as designed, or `panels.blur_intensity`.
+const SURFACE_BLUR: &[(&str, &str)] = &[("solid", tk("Default")), ("frost", tk("Custom"))];
 /// `panels.menu_rail`: names beside the main menu's icons, or icons only.
 const MENU_RAIL: &[(&str, &str)] = &[("compact", tk("Compact")), ("full", tk("Full"))];
 /// `panels.menu_rail_height`: as tall as its buttons, or as the panel.
@@ -167,10 +168,10 @@ pub(super) fn entries() -> Vec<Setting> {
         s(Bars, tk("Behaviour"), "/bar/middle_click/action", tk("Middle-click on empty bar space"), tk("What a middle click between and around the bar's items does"), Choice(CORNER)),
         s(Bars, tk("Behaviour"), "/bar/middle_click/command", tk("Middle-click command"), tk("Run with sh -c when the action is Command"), Text { placeholder: "ghostty" }),
         s(Bars, tk("Behaviour"), "/bar/scroll", tk("Scroll on empty bar space"), tk("Scrolling between and around the bar's items switches workspace or changes the volume"), Choice(BAR_SCROLL)),
-        s(Bars, tk("Appearance"), "/panels/surface_blur", tk("Surface blur"), tk("Keep default glass behaviour or apply custom frost blur sigma"), Choice(SURFACE_BLUR)),
-        s(Bars, tk("Appearance"), "/panels/blur_intensity", tk("Blur intensity"), tk("Gaussian blur sigma (px) for native frosted wallpaper blur"), Control::Slider { min: 0.0, max: 30.0, step: 0.5, unit: " px" }),
         s(Bars, tk("Main menu"), "/panels/menu_translucent", tk("Glass menu"), tk("The main menu is see-through glass with solid cards on it"), Toggle),
         s(Bars, tk("Main menu"), "/panels/menu_opacity", tk("Glass opacity"), tk("How see-through the main menu's glass is"), Control::Slider { min: 0.2, max: 1.0, step: 0.01, unit: "" }),
+        s(Bars, tk("Main menu"), "/panels/surface_blur", tk("Glass blur"), tk("How blurred your wallpaper is behind the glass menu and glass side bars"), Choice(SURFACE_BLUR)),
+        s(Bars, tk("Main menu"), "/panels/blur_intensity", tk("Blur strength"), tk("Used with a custom blur; at 0 your wallpaper stays sharp"), Control::Slider { min: GLASS_BLUR.min as f64, max: GLASS_BLUR.max as f64, step: GLASS_BLUR.step as f64, unit: " px" }),
         s(Bars, tk("Main menu"), "/panels/menu_rail", tk("Rail"), tk("Every entry's name beside its icon, or a narrow icon-only column"), Choice(MENU_RAIL)),
         s(Bars, tk("Main menu"), "/panels/menu_rail_height", tk("Rail height"), tk("As tall as its buttons, or as tall as the panel beside it with the buttons spread evenly over it"), Choice(MENU_RAIL_HEIGHT)),
         s(Bars, tk("Main menu"), "/panels/menu_patterns", tk("Tile patterns"), tk("Home cards and action tiles in the main menu wear faint geometric patterns"), Toggle),
@@ -245,7 +246,7 @@ pub(super) fn entries() -> Vec<Setting> {
         s(Themes, COMPONENTS, "/style/progress_design", tk("Progress design"), tk("How meters and progress bars are drawn"), Choice(PROGRESS_DESIGN)),
         s(Themes, COMPONENTS, "/style/surface_corners", tk("Card corners"), tk("The corner family of cards; Corner roundness still sets their size"), Choice(SURFACE_CORNERS)),
         s(Themes, COMPONENTS, "/style/card_style", tk("Card style"), tk("How cards stand off their panel: tonal, raised on a shadow, outlined or sunk into it"), Choice(CARD_STYLE)),
-        s(Themes, COMPONENTS, "/theme/adjustments/flat_colors", tk("Flat colors (no gradients)"), tk("Replaces accent and widget gradients with solid flat colors everywhere"), Toggle),
+        s(Themes, COMPONENTS, "/theme/adjustments/flat_colors", tk("Flat colors (no gradients)"), tk("Fills widgets, cards and accents with one solid color instead of a gradient; soft fades at the end of lists and over pictures stay"), Toggle),
         s(Themes, COMPONENTS, "/looks/keep_components", tk("Keep my component designs when changing looks"), tk("Off: picking a look also brings its component designs, which you can change afterwards"), Toggle),
         s(Themes, tk("Accessibility"), "/theme/adjustments/high_contrast", tk("High contrast"), tk("Pushes text and surfaces apart to WCAG AAA (7:1)"), Toggle),
         s(Typography, tk("Size"), "/typography/weight", tk("Text weight"), tk("Weight of body text across the shell"), Choice(WEIGHTS)),
