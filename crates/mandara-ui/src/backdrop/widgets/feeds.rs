@@ -11,7 +11,7 @@ use mandara_services::desktop_feeds::{ContributionDay, DayTokens, Rates};
 
 use super::actions::Action;
 use super::frame::shape_of;
-use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, Picture, caps, face, fit, style, tracked};
+use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, Picture, caps, face, fit, style, tracked, wrap};
 use super::lingo::Lingo;
 use super::empty::{self, Empty, Hint};
 use super::{Feed, GameItem};
@@ -24,6 +24,9 @@ const SMALL: f32 = 12.0;
 const BIG: f32 = 40.0;
 const GAP: f32 = 10.0;
 const ROW: f32 = 34.0;
+/// Most lines a game's name takes, under its cover and instead of it.
+const NAME_LINES: usize = 2;
+const COVER_LINES: usize = 4;
 const RATES_W: f32 = 240.0;
 const BAR_W: f32 = 20.0;
 const BAR_H: f32 = 90.0;
@@ -238,10 +241,12 @@ pub fn games(w: &GamesWidget, feed: &Feed<Vec<GameItem>>, l: &Lingo, k: f32, m: 
         cover(g.cover.as_ref(), x, cw, ch, shape, &g.name, &mut marks, &ns, m);
         let mut h = ch;
         if w.names {
-            let name = fit(&g.name, &ns, cw, m);
-            let (nw, nh) = m.measure(&name, &ns);
-            marks.push(Mark::new(MarkKind::Text { text: name, style: ns.clone(), x: x + (cw - nw) / 2.0, y: ch + px(GAP) / 2.0, w: nw, h: nh }, InkRole::Fg).dim(face::DIM));
-            h += px(GAP) / 2.0 + nh;
+            h += px(GAP) / 2.0;
+            for name in wrap(&g.name, &ns, cw, NAME_LINES, m) {
+                let (nw, nh) = m.measure(&name, &ns);
+                marks.push(Mark::new(MarkKind::Text { text: name, style: ns.clone(), x: x + (cw - nw) / 2.0, y: h, w: nw, h: nh }, InkRole::Fg).dim(face::DIM));
+                h += nh;
+            }
         }
         hits.push(Hit { rect: (x, 0.0, cw, h), action: Action::Open(format!("steam://rungameid/{}", g.appid)) });
     }
@@ -254,9 +259,13 @@ fn cover(pic: Option<&Picture>, x: f32, w: f32, h: f32, shape: Shape, name: &str
         Some(p) => marks.push(Mark::new(MarkKind::Image { x, y: 0.0, w, h, pic: p.clone(), shape, turn: 0.0 }, InkRole::Fg)),
         None => {
             marks.push(Mark::new(MarkKind::Shaped { x, y: 0.0, w, h, shape, width: 0.0 }, InkRole::Plate));
-            let t = fit(name, st, w * 0.9, m);
-            let (tw, th) = m.measure(&t, st);
-            marks.push(Mark::new(MarkKind::Text { text: t, style: st.clone(), x: x + (w - tw) / 2.0, y: (h - th) / 2.0, w: tw, h: th }, InkRole::OnPlate));
+            let lines = wrap(name, st, w * 0.9, COVER_LINES, m);
+            let line_h = m.measure("Ag", st).1;
+            let top = (h - lines.len() as f32 * line_h) / 2.0;
+            for (i, t) in lines.into_iter().enumerate() {
+                let (tw, th) = m.measure(&t, st);
+                marks.push(Mark::new(MarkKind::Text { text: t, style: st.clone(), x: x + (w - tw) / 2.0, y: top + i as f32 * line_h, w: tw, h: th }, InkRole::OnPlate));
+            }
         }
     }
 }

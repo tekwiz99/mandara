@@ -531,32 +531,10 @@ pub(super) fn tracked(mut s: TextStyle, tracking: f32) -> TextStyle {
     s
 }
 
-/// `text` broken into lines no wider than `width` (at spaces; a word
-/// longer than a line is cut), at most `max` lines, the last one ending in
-/// `…` when text was left over.
+/// `text` broken into lines no wider than `width` like [`wrap_whole`], at
+/// most `max` lines, the last one ending in `…` when text was left over.
 pub fn wrap(text: &str, st: &TextStyle, width: f32, max: usize, m: &mut dyn Measure) -> Vec<String> {
-    let mut lines: Vec<String> = Vec::new();
-    for para in text.lines() {
-        let mut cur = String::new();
-        for word in para.split_whitespace() {
-            let next = if cur.is_empty() { word.to_string() } else { format!("{cur} {word}") };
-            if m.measure(&next, st).0 <= width || cur.is_empty() && m.measure(word, st).0 <= width {
-                cur = next;
-                continue;
-            }
-            if !cur.is_empty() {
-                lines.push(std::mem::take(&mut cur));
-            }
-            cur = fit(word, st, width, m);
-        }
-        lines.push(cur);
-        if lines.len() > max {
-            break;
-        }
-    }
-    while lines.last().is_some_and(String::is_empty) {
-        lines.pop();
-    }
+    let mut lines = broken(text, st, width, max, m);
     if lines.len() > max {
         lines.truncate(max);
         if let Some(last) = lines.last_mut() {
@@ -570,11 +548,21 @@ pub fn wrap(text: &str, st: &TextStyle, width: f32, max: usize, m: &mut dyn Meas
 /// than a line goes on over the next ones, broken where that reads best
 /// ([`crate::bidi::breaks`]). Nothing is cut and nothing is added.
 pub fn wrap_whole(text: &str, st: &TextStyle, width: f32, m: &mut dyn Measure) -> Vec<String> {
+    broken(text, st, width, usize::MAX, m)
+}
+
+/// [`wrap_whole`], given up on once more than `enough` lines are written.
+fn broken(text: &str, st: &TextStyle, width: f32, enough: usize, m: &mut dyn Measure) -> Vec<String> {
     use crate::bidi::breaks;
+    // (An empty last line says nothing about what comes after it.)
+    let plenty = |lines: &[String]| lines.len() > enough && lines.last().is_some_and(|l| !l.is_empty());
     let mut lines: Vec<String> = Vec::new();
     for para in text.lines() {
         let mut cur = String::new();
         for word in breaks::words(para) {
+            if plenty(&lines) {
+                break;
+            }
             let mut rest = word;
             if !cur.is_empty() {
                 let next = format!("{cur} {word}");
@@ -604,6 +592,9 @@ pub fn wrap_whole(text: &str, st: &TextStyle, width: f32, m: &mut dyn Measure) -
         }
         if !cur.is_empty() || para.trim().is_empty() {
             lines.push(cur);
+        }
+        if plenty(&lines) {
+            break;
         }
     }
     while lines.last().is_some_and(String::is_empty) {
@@ -1864,6 +1855,12 @@ pub(crate) mod tests {
         // the whole word "four" goes, never a part of it.
         assert_eq!(lines, ["one two", "three…"]);
         assert_eq!(wrap("one two", &unit(), 10.0, 2, &mut Fixed), ["one two"]);
+        // More after an empty line is told too.
+        assert_eq!(wrap("one\ntwo\n\nthree", &unit(), 10.0, 2, &mut Fixed), ["one", "two…"]);
+        // A word wider than the line goes on over the next one, and text
+        // without spaces fills its lines.
+        assert_eq!(wrap("abcdefghijkl mn", &unit(), 10.0, 3, &mut Fixed).concat().replace(' ', ""), "abcdefghijklmn");
+        assert_eq!(wrap("買い物に行ってから電話する", &unit(), 5.0, 9, &mut Fixed).concat(), "買い物に行ってから電話する");
         // Separators before the ellipsis go.
         assert_eq!(ellipsize("alpha, beta", &unit(), 7.0, &mut Fixed), "alpha…");
     }

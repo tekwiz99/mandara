@@ -133,6 +133,8 @@ pub struct TextField {
     /// scrolls (`None`: a minimum height, and as tall as its text).
     rows: Option<(u8, u8)>,
     scroll: gpui::ScrollHandle,
+    /// Takes the room its column has left: [`Self::fills`].
+    fills: bool,
 }
 
 /// The part of `text` a field of `value` has room for when it replaces
@@ -189,6 +191,7 @@ impl TextField {
             invalid: false,
             rows: None,
             scroll: gpui::ScrollHandle::new(),
+            fills: false,
         }
     }
 
@@ -238,6 +241,13 @@ impl TextField {
     /// button that empties it after, in the shape every field has.
     pub fn search(mut self) -> Self {
         self.search = true;
+        self
+    }
+
+    /// A multi-line field as tall as its column has room for, and taller
+    /// when its text is.
+    pub fn fills(mut self) -> Self {
+        self.fills = true;
         self
     }
 
@@ -1266,7 +1276,7 @@ impl Render for TextField {
             .min_w(px(self.min_w_px))
             .when(!multiline, |el| el.h(px(self.height_px.unwrap_or_else(field_h_px))).row().items_center())
             .when(multiline, |el| {
-                el.when(self.rows.is_none(), |el| el.min_h(px(96.0))).py(px(MULTILINE_PAD_PX)).line_height(px(LINE_PX))
+                el.when(self.rows.is_none(), |el| el.min_h(px(96.0))).when(self.fills, |el| el.flex_grow(1.0).flex_shrink_0()).py(px(MULTILINE_PAD_PX)).line_height(px(LINE_PX))
             });
         let el = if bare {
             el

@@ -32,6 +32,10 @@ const NOTE_PAD: f32 = 22.0;
 const NOTE_LINE: f32 = 1.55;
 const GRID_ALPHA: f32 = 0.12;
 const DOT_R: f32 = 1.4;
+/// Most lines one task takes, and the title of a note.
+const TASK_LINES: usize = 6;
+const NOTE_TITLE_LINES: usize = 2;
+const ROW_SLACK: f32 = 0.01;
 const COUNT_SCALE: f32 = 0.65;
 const TIMER_RING_W: f32 = 0.05;
 const TIMER_TIME: f32 = 0.24;
@@ -109,9 +113,14 @@ pub fn todo(w: &TodoWidget, items: &[TodoItem], lists: &[(u64, String)], l: &Lin
         y += th + px(ROW_GAP);
     }
     for t in shown {
-        let h = row_h.max(bx);
+        let lines = wrap(&t.text, &ts, text_w, TASK_LINES, m);
+        // The box stands beside the first line.
+        let first = row_h.max(bx);
+        // (Another script's letters may stand taller.)
+        let step = lines.first().map_or(row_h, |line| m.measure(line, &ts).1.max(row_h));
+        let h = first + lines.len().saturating_sub(1) as f32 * step;
         let (box_x, text_x) = if l.rtl { (width - bx, 0.0) } else { (0.0, bx + px(CHECK_GAP)) };
-        let by = y + (h - bx) / 2.0;
+        let by = y + (first - bx) / 2.0;
         if t.done {
             marks.push(Mark::new(MarkKind::Shaped { x: box_x, y: by, w: bx, h: bx, shape, width: 0.0 }, InkRole::Accent));
             let tick: Vec<(f32, f32)> = TICK.iter().map(|(fx, fy)| (box_x + fx * bx, by + fy * bx)).collect();
@@ -119,13 +128,14 @@ pub fn todo(w: &TodoWidget, items: &[TodoItem], lists: &[(u64, String)], l: &Lin
         } else {
             marks.push(Mark::new(MarkKind::Shaped { x: box_x + px(CHECK_STROKE) / 2.0, y: by + px(CHECK_STROKE) / 2.0, w: bx - px(CHECK_STROKE), h: bx - px(CHECK_STROKE), shape, width: px(CHECK_STROKE) }, InkRole::Fg).dim(face::DIM));
         }
-        let text = fit(&t.text, &ts, text_w, m);
-        let (tw, th) = m.measure(&text, &ts);
-        let tx = if l.rtl { text_w - tw } else { text_x };
-        let ty = y + (h - th) / 2.0;
-        marks.push(Mark::new(MarkKind::Text { text, style: ts.clone(), x: tx, y: ty, w: tw, h: th }, InkRole::Fg).dim(if t.done { DONE_ALPHA } else { 1.0 }));
-        if t.done {
-            marks.push(Mark::new(MarkKind::Line { a: (tx, ty + th * 0.55), b: (tx + tw, ty + th * 0.55), width: px(STRIKE_W) }, InkRole::Fg).dim(DONE_ALPHA));
+        for (i, text) in lines.into_iter().enumerate() {
+            let (tw, th) = m.measure(&text, &ts);
+            let tx = if l.rtl { text_w - tw } else { text_x };
+            let ty = y + (first - th) / 2.0 + i as f32 * step;
+            marks.push(Mark::new(MarkKind::Text { text, style: ts.clone(), x: tx, y: ty, w: tw, h: th }, InkRole::Fg).dim(if t.done { DONE_ALPHA } else { 1.0 }));
+            if t.done {
+                marks.push(Mark::new(MarkKind::Line { a: (tx, ty + th * 0.55), b: (tx + tw, ty + th * 0.55), width: px(STRIKE_W) }, InkRole::Fg).dim(DONE_ALPHA));
+            }
         }
         if w.ruled {
             let ry = y + h + px(ROW_GAP) / 2.0;
@@ -148,7 +158,10 @@ pub fn todo(w: &TodoWidget, items: &[TodoItem], lists: &[(u64, String)], l: &Lin
 
 // ── Sticky note ──────────────────────────────────────────────────────────
 
-/// The note `w` names (else the most recent), on its sheet.
+/// The note `w` names (else the most recent), on its sheet. Its text wraps
+/// inside the sheet, whose size only the settings decide: a title of two
+/// lines leaves the body less room, and a first paragraph too long for a
+/// title is written as part of the text.
 pub fn note(w: &NoteWidget, notes: &[NoteItem], l: &Lingo, k: f32, m: &mut dyn Measure) -> Composition {
     let px = |v: f32| v * k;
     let width = px(within(w.width, ranges::WIDTH_PX, ranges::NOTE_WIDTH_DEFAULT_PX));
@@ -167,11 +180,18 @@ pub fn note(w: &NoteWidget, notes: &[NoteItem], l: &Lingo, k: f32, m: &mut dyn M
     let hs = style(w.look.font, size * TITLE_SCALE, face::BOLD);
     let bs = style(w.look.font, size, face::REGULAR);
     let line_h = size * NOTE_LINE;
-    let title_line = fit(&title, &hs, inner, m);
-    let body_lines = wrap(&body, &bs, inner, count(w.lines, ranges::ROWS) as usize, m);
-    let rows = body_lines.len().max(count(w.lines, ranges::ROWS) as usize);
-    let title_h = m.measure(&title_line, &hs).1;
-    let height = pad * 2.0 + title_h + px(TITLE_GAP) + rows as f32 * line_h;
+    let title_h = m.measure(&title, &hs).1;
+    let content = title_h + px(TITLE_GAP) + count(w.lines, ranges::ROWS) as f32 * line_h;
+    let height = pad * 2.0 + content;
+    let mut heads = wrap(&title, &hs, inner, NOTE_TITLE_LINES + 1, m);
+    if heads.len() > NOTE_TITLE_LINES {
+        heads.clear();
+    }
+    let head_h = if heads.is_empty() { 0.0 } else { heads.len() as f32 * title_h + px(TITLE_GAP) };
+    // (A hair more, so rounding never costs a row.)
+    let rows = ((content - head_h) / line_h + ROW_SLACK).max(0.0) as usize;
+    let text = if heads.is_empty() { format!("{title}\n{body}") } else { body.clone() };
+    let body_lines = wrap(&text, &bs, inner, rows, m);
     let mut marks = Vec::new();
     if let Some(ink_sheet) = sheet {
         let shape = shape_of(if w.look.plate_shape == PlateShape::Rect { PlateShape::Rect } else { w.look.plate_shape }, &w.look, k);
@@ -179,12 +199,17 @@ pub fn note(w: &NoteWidget, notes: &[NoteItem], l: &Lingo, k: f32, m: &mut dyn M
     } else {
         marks.push(Mark::new(MarkKind::Rect { x: 0.0, y: 0.0, w: width, h: height, radius: 0.0, width: 0.0 }, InkRole::Fg).dim(0.0));
     }
-    let (tw, th) = m.measure(&title_line, &hs);
     // The note's own words decide which side they start on.
     let rtl = super::layout::reads_rtl(&format!("{title} {body}")).unwrap_or(l.rtl);
     let tx = |w0: f32| if rtl { width - pad - w0 } else { pad };
-    marks.push(Mark::new(MarkKind::Text { text: title_line, style: hs, x: tx(tw), y: pad, w: tw, h: th }, ink));
-    let top = pad + title_h + px(TITLE_GAP);
+    for (i, text) in heads.into_iter().enumerate() {
+        let (tw, th) = m.measure(&text, &hs);
+        marks.push(Mark::new(MarkKind::Text { text, style: hs.clone(), x: tx(tw), y: pad + i as f32 * title_h, w: tw, h: th }, ink));
+    }
+    // The rows end where the sheet's margin starts; without a title, what is
+    // left over is shared above and below.
+    let spare = content - head_h - rows as f32 * line_h;
+    let top = pad + head_h + if head_h > 0.0 { spare } else { spare / 2.0 };
     for i in 0..rows {
         let base = top + (i as f32 + 1.0) * line_h;
         match w.ruling {
@@ -472,9 +497,11 @@ mod tests {
         let home = TodoWidget { list: "home".into(), show_done: false, ..Default::default() };
         let c = todo(&home, &items(), &lists, &lingo(), 1.0, &mut Fixed);
         assert_eq!(c.hits.iter().filter(|h| matches!(h.action, Action::Todo(_))).count(), 1);
-        // The long task is cut to the width.
+        // The long task wraps inside the width, its box beside the first line.
         let c = todo(&TodoWidget::default(), &items(), &lists, &lingo(), 1.0, &mut Fixed);
         assert!(c.size.0 <= ranges::TODO_WIDTH_DEFAULT_PX + 0.5, "{:?}", c.size);
+        let shown = texts(&c).join(" ");
+        assert!(shown.contains("Write the report for the meeting on Thursday afternoon") && !shown.contains('…'), "{shown}");
         let hit = c.hits.iter().find(|h| h.action == Action::Todo(2)).unwrap();
         assert_eq!(c.hit((hit.rect.0 + 1.0, hit.rect.1 + 1.0)), Some(&Action::Todo(2)));
     }
@@ -516,6 +543,36 @@ mod tests {
         assert!(quote(&QuoteWidget::default(), &now, 0, &lingo(), 1.0, 0.0, &mut Fixed).size.1 > 30.0);
         let c = notebook(&NotebookWidget::default(), &notes, &lingo(), true, 1.0, &mut Fixed);
         assert_eq!(c.hits[0].action, Action::Note("Ideas".into()));
+    }
+
+    fn texts(c: &Composition) -> Vec<String> {
+        c.marks.iter().filter_map(|m| if let MarkKind::Text { text, .. } = &m.kind { Some(text.clone()) } else { None }).collect()
+    }
+
+    /// A note's text wraps inside its sheet whatever its length, language
+    /// and the sheet's width, and the sheet keeps its size.
+    #[test]
+    fn a_note_wraps_inside_its_sheet() {
+        let one = "Call the plumber about the kitchen sink before Thursday and ask what a new tap would cost";
+        let of = |title: &str, body: &str| vec![NoteItem { title: title.into(), body: body.into() }];
+        for width in [160.0, 300.0, 520.0] {
+            let w = NoteWidget { width, lines: 12, ..Default::default() };
+            let size = note(&w, &of("Ideas", ""), &lingo(), 1.0, &mut Fixed).size;
+            for (title, body) in [(one, ""), ("Shopping for the week", "Bread, milk and a great many other things"), ("Ideas", one), ("買い物に行ってから電話する", ""), ("supercalifragilisticexpialidocious", "")] {
+                let c = note(&w, &of(title, body), &lingo(), 1.0, &mut Fixed);
+                assert_eq!(c.size, size, "{title} at {width}");
+                for mark in c.marks.iter().filter(|m| matches!(m.kind, MarkKind::Text { .. })) {
+                    let (x0, y0, x1, y1) = mark.bounds();
+                    assert!(x0 >= NOTE_PAD - 0.5 && x1 <= width - NOTE_PAD + 0.5 && y0 >= 0.0 && y1 <= size.1, "{title} at {width}: {:?} of {size:?}", mark.bounds());
+                }
+                let bare = |s: &str| s.split_whitespace().collect::<String>();
+                assert_eq!(bare(&texts(&c).concat()), bare(&format!("{title}{body}")), "at {width}");
+            }
+        }
+        // One line of title stands where it always did; a sheet too small
+        // says that there is more.
+        let c = note(&NoteWidget { width: 160.0, lines: 2, ..Default::default() }, &of(one, ""), &lingo(), 1.0, &mut Fixed);
+        assert!(texts(&c).last().unwrap().ends_with('…'));
     }
 
     #[test]
