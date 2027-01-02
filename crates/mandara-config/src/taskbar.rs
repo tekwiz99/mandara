@@ -9,6 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::dock::DockMiddleClick;
 use crate::grain::{Grain, GrainStyle};
 use crate::surfaces::Span;
 
@@ -107,8 +108,19 @@ pub enum TaskbarPreviews {
     Off,
     /// On a right click.
     Click,
-    /// When the pointer rests on the app, and on a right click.
+    /// When the pointer rests on the app.
     Hover,
+}
+
+/// What a right click on an app opens.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TaskbarRightClick {
+    /// Its menu, the dock's: windows, actions, options, close.
+    #[default]
+    Menu,
+    /// Its window previews, which stay open (while previews are on).
+    Previews,
 }
 
 /// How an app's windows lay out once there are more than
@@ -141,6 +153,10 @@ pub struct TaskbarSettings {
     pub window_count: bool,
     /// Apps asking for attention turn coral.
     pub urgent: bool,
+    /// Only windows on the bar's own display count as running.
+    pub isolate_displays: bool,
+    pub right_click: TaskbarRightClick,
+    pub middle_click: DockMiddleClick,
     pub icon_size: f32,
     pub spacing: f32,
     /// Pictures of an app's windows.
@@ -164,6 +180,9 @@ impl Default for TaskbarSettings {
             group_windows: true,
             window_count: false,
             urgent: true,
+            isolate_displays: false,
+            right_click: TaskbarRightClick::Menu,
+            middle_click: DockMiddleClick::NewWindow,
             icon_size: defaults::ICON_PX,
             spacing: defaults::SPACING_PX,
             previews: TaskbarPreviews::Off,
@@ -204,6 +223,15 @@ impl TaskbarSettings {
             preview_count: ranges::PREVIEW_COUNT.clamp(self.preview_count, d.preview_count).round(),
             preview_width: ranges::PREVIEW_WIDTH.clamp(self.preview_width, d.preview_width),
             ..self.clone()
+        }
+    }
+
+    /// Whether a right click on an app shows its windows instead of its menu.
+    pub fn right_click_previews(&self) -> bool {
+        match self.previews {
+            TaskbarPreviews::Off => false,
+            TaskbarPreviews::Click => true,
+            TaskbarPreviews::Hover => self.right_click == TaskbarRightClick::Previews,
         }
     }
 
@@ -251,9 +279,18 @@ mod tests {
     #[test]
     fn keys_are_the_studio_paths() {
         let keys: Vec<String> = toml::Table::try_from(TaskbarSettings::default()).unwrap().keys().cloned().collect();
-        for k in ["material", "grain", "grain_amount", "indicator", "focus_style", "labels", "label_width", "group_windows", "window_count", "urgent", "icon_size", "spacing", "previews", "preview_count", "preview_scroll", "preview_width"] {
+        for k in ["material", "grain", "grain_amount", "indicator", "focus_style", "labels", "label_width", "group_windows", "window_count", "urgent", "icon_size", "spacing", "previews", "preview_count", "preview_scroll", "preview_width", "isolate_displays", "right_click", "middle_click"] {
             assert!(keys.iter().any(|x| x == k), "{k}");
         }
-        assert_eq!(keys.len(), 16);
+        assert_eq!(keys.len(), 19);
+    }
+
+    #[test]
+    fn a_right_click_shows_windows_only_where_asked_to() {
+        let with = |previews, right_click| TaskbarSettings { previews, right_click, ..Default::default() }.right_click_previews();
+        use {TaskbarPreviews as P, TaskbarRightClick as R};
+        assert!(with(P::Click, R::Menu), "there is no other way to them");
+        assert!(with(P::Hover, R::Previews) && !with(P::Hover, R::Menu));
+        assert!(!with(P::Off, R::Previews));
     }
 }

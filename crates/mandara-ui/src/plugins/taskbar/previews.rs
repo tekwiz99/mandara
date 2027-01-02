@@ -232,7 +232,7 @@ fn activate(w: &Toplevel, cx: &mut App) {
 }
 
 /// The panel and its view.
-pub(super) fn panel(window: &mut Window, cx: &mut App) -> PanelSpec {
+pub(super) fn panel(monitor: gpui::SharedString, window: &mut Window, cx: &mut App) -> PanelSpec {
     let windows = crate::windows::init(cx);
     let catalog = crate::apps::changes::init(cx);
     let m = model(cx);
@@ -257,7 +257,7 @@ pub(super) fn panel(window: &mut Window, cx: &mut App) -> PanelSpec {
             let about = m.read(cx).about.clone();
             let shown = {
                 let list = windows.read(cx).list();
-                let slots = super::slots(&cfg.dock.pinned, list, &[], &catalog.read(cx).apps);
+                let slots = super::slots(&cfg.dock.pinned, list, super::only_on(&s, &monitor), &[], &catalog.read(cx).apps);
                 windows_of(about.as_ref(), &slots, list)
             };
             // Previews were switched off: no picture is taken any more.
@@ -528,7 +528,7 @@ mod tests {
     #[test]
     fn the_panel_shows_the_right_windows() {
         let list = [win(3, "foot", true), win(2, "firefox", false), win(1, "foot", false)];
-        let slots = super::super::slots(&["firefox".into(), "gimp".into()], &list, &[], &[]);
+        let slots = super::super::slots(&["firefox".into(), "gimp".into()], &list, None, &[], &[]);
         let ids = |about: Option<&About>| windows_of(about, &slots, &list).iter().map(|w| w.id).collect::<Vec<_>>();
         let about = |key: &str, window| About { key: key.into(), window };
         assert_eq!(ids(Some(&about("foot", None))), [3, 1], "most recently used first");
@@ -558,7 +558,7 @@ mod tests {
     fn a_button_is_about_its_app_or_its_window() {
         // Also one that has no title (yet).
         let list = [win(1, "foot", true), Toplevel { title: String::new(), ..win(2, "foot", false) }];
-        let grouped = super::super::slots(&[], &list, &[], &[]);
+        let grouped = super::super::slots(&[], &list, None, &[], &[]);
         assert_eq!(About::of(&grouped[0]), About { key: "foot".into(), window: None });
         let split = super::super::ungroup(grouped, &list);
         assert_eq!(split.iter().map(|s| About::of(s).window).collect::<Vec<_>>(), [Some(1), Some(2)]);

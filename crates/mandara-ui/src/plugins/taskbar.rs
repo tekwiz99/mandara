@@ -8,7 +8,10 @@
 //! offers neither, the compositor driver's client list marks what runs, and
 //! a click starts the app (which raises its window) instead of focusing it.
 //! Click: start, focus, or — the focused app with one window — minimize;
-//! middle click: a new window.
+//! middle click: a new window, or close the one in front; right click: the
+//! dock's menu for the app. The buttons take presses over the bar's whole
+//! depth, so the pointer can rest at the edge of the screen.
+//! `isolate_displays` leaves windows on other displays to their own bars.
 //!
 //! Its look is `[plugins.settings.taskbar]` ([`TaskbarSettings`]): the
 //! buttons straight on the bar or on a tray of the dock's glass (classic or
@@ -17,8 +20,8 @@
 //! and coral for apps asking for attention. Without the table it looks as
 //! it always did.
 //!
-//! With `previews` on, resting on an app (or right-clicking it) shows
-//! pictures of its windows in the item's panel ([`previews`]).
+//! With `previews` on, resting on an app (or right-clicking it, if you like)
+//! shows pictures of its windows in the item's panel ([`previews`]).
 
 // Rules for AI agents, and for people, who change this plugin. Each is a
 // mistake that was made and fixed in Mandara's plugins; see "Rules for plugin
@@ -47,10 +50,10 @@ use std::rc::Rc;
 use std::sync::{Arc, Weak};
 
 use gpui::{
-    FontWeight, InteractiveElement as _, IntoElement, MouseButton, ParentElement, SharedString,
-    StatefulInteractiveElement as _, Styled, div, prelude::FluentBuilder as _, px,
+    Bounds, FontWeight, InteractiveElement as _, IntoElement, MouseButton, ParentElement, Pixels, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
-use mandara_config::ShellConfig;
+use mandara_config::{BarPosition, ShellConfig};
 use mandara_config::taskbar::{
     FocusStyle, TaskbarIndicator, TaskbarLabels, TaskbarMaterial, TaskbarPreviews, TaskbarSettings,
 };
@@ -94,6 +97,8 @@ const COUNT_PAD_PX: f32 = 3.0;
 const TRAY_PAD_PX: f32 = 2.0;
 /// Most buttons shown (the rest are left out, like a full taskbar).
 const MAX_SLOTS: usize = 24;
+/// A button's hover group: its face lights up wherever the press counts.
+const BUTTON: &str = "taskbar-button";
 /// State layers: hover, pressed, the focused tint and accent wash, and an
 /// urgent app's coral wash.
 const HOVER_ALPHA: f32 = 0.10;
@@ -123,6 +128,8 @@ pub struct Slot {
     pub alone: bool,
     /// That window's title.
     pub title: Option<String>,
+    /// The app has windows this button doesn't stand for.
+    pub part: bool,
 }
 
 impl Slot {
@@ -132,24 +139,30 @@ impl Slot {
     }
 }
 
+/// The output whose windows alone count, if only those on the bar's own do.
+fn only_on<'a>(s: &TaskbarSettings, monitor: &'a str) -> Option<&'a str> {
+    (s.isolate_displays && !monitor.is_empty()).then_some(monitor)
+}
+
 /// The buttons for `pinned` apps and running `windows` (`clients` from the
-/// compositor when there is no window list).
+/// compositor when there is no window list). `on`: only for windows on that
+/// output, or whose output nobody tells.
 pub fn slots(
     pinned: &[String],
     windows: &[Toplevel],
+    on: Option<&str>,
     clients: &[(String, bool)],
     apps: &[DesktopApp],
 ) -> Vec<Slot> {
     let mut out: Vec<Slot> = Vec::with_capacity(pinned.len() + windows.len().min(MAX_SLOTS));
+    let here = |w: &Toplevel| on.is_none_or(|on| w.outputs.is_empty() || w.outputs.iter().any(|o| o == on));
     for p in pinned
         .iter()
         .filter(|p| p.as_str() != mandara_config::dock::LAUNCHER_PIN)
     {
         let entry = apps.iter().find(|a| a.id.eq_ignore_ascii_case(p));
-        let mine: Vec<&Toplevel> = windows
-            .iter()
-            .filter(|w| super::dock::model::belongs(&w.app_id, p, entry))
-            .collect();
+        let all = || windows.iter().filter(|w| super::dock::model::belongs(&w.app_id, p, entry));
+        let mine: Vec<&Toplevel> = all().filter(|w| here(w)).collect();
         // A pin of an app that isn't installed (and doesn't run) is left out.
         if entry.is_none() && mine.is_empty() && !apps.is_empty() {
             continue;
@@ -167,6 +180,7 @@ pub fn slots(
             focused: mine.iter().any(|w| w.activated),
             alone: false,
             title: None,
+            part: on.is_some() && all().count() > mine.len(),
         });
     }
     let claimed = |out: &[Slot], w: &Toplevel| {
@@ -178,7 +192,7 @@ pub fn slots(
     // switch between them.
     let mut by_age: Vec<&Toplevel> = windows
         .iter()
-        .filter(|w| !crate::windows::is_shell(&w.app_id) && w.parent.is_none())
+        .filter(|w| !crate::windows::is_shell(&w.app_id) && w.parent.is_none() && here(w))
         .collect();
     by_age.sort_by_key(|w| w.id);
     for w in by_age {
@@ -205,6 +219,7 @@ pub fn slots(
             focused: w.activated,
             alone: false,
             title: None,
+            part: on.is_some() && windows.iter().any(|o| !here(o) && crate::windows::same_app(&w.app_id, &o.app_id)),
         });
     }
     // No window list: the compositor's clients say what runs.
@@ -232,6 +247,7 @@ pub fn slots(
                     focused: *focused,
                     alone: false,
                     title: None,
+                    part: false,
                 });
             }
         }
@@ -264,6 +280,7 @@ pub fn ungroup(slots: Vec<Slot>, windows: &[Toplevel]) -> Vec<Slot> {
                 windows: vec![id],
                 focused: w.is_some_and(|w| w.activated),
                 alone: true,
+                part: true,
                 title: w.map(|w| w.title.clone()).filter(|t| !t.is_empty()),
                 pinned: slot.pinned && i == 0,
                 ..slot.clone()
@@ -296,6 +313,21 @@ pub fn click(slot: &Slot, windows: &[Toplevel]) -> Click {
     }
 }
 
+/// `slot` as the dock's menu knows apps, its windows with their latest titles.
+fn menu_item(slot: &Slot, windows: &[Toplevel], apps: &[DesktopApp], dock: &mandara_config::dock::DockConfig) -> super::dock::model::Item {
+    let desktop = crate::windows::desktop_entry_for(&slot.key, apps).cloned();
+    super::dock::model::Item {
+        key: slot.key.clone(),
+        icon_id: slot.icon.clone(),
+        name: desktop.as_ref().map_or_else(|| super::window::app_name(&slot.key), |d| d.name.clone()),
+        desktop,
+        windows: slot.windows.iter().filter_map(|id| windows.iter().find(|w| w.id == *id)).cloned().collect(),
+        pinned: dock.is_pinned(&slot.key),
+        recent: false,
+        kind: super::dock::model::Kind::App,
+    }
+}
+
 /// Whether `slot` shows its name under `labels`.
 pub fn labelled(slot: &Slot, labels: TaskbarLabels) -> bool {
     match labels {
@@ -303,6 +335,17 @@ pub fn labelled(slot: &Slot, labels: TaskbarLabels) -> bool {
         TaskbarLabels::Focused => slot.focused,
         TaskbarLabels::Running => slot.running,
     }
+}
+
+/// An icon and its padding as large as asked for, or what of them fits
+/// `across` a side bar inside a tray's `edge` (0: not known yet).
+fn fit_across(across: f32, icon: f32, pad: f32, edge: f32) -> (f32, f32) {
+    let room = across - edge * 2.0;
+    if room <= 0.0 {
+        return (icon, pad);
+    }
+    let icon = icon.min(room);
+    (icon, pad.min((room - icon) / 2.0))
 }
 
 /// Whether any button can show a window's title (else a new title alone
@@ -319,6 +362,32 @@ fn radius(shape: mandara_config::surfaces::BarItemShape, side: f32) -> f32 {
         BarItemShape::Squircle | BarItemShape::Connected => 0.3,
         BarItemShape::Tile => 0.22,
     }
+}
+
+/// Opens the app's menu beside the button at `place`, which is as deep as its
+/// bar; `vertical`: a side bar.
+fn open_menu(slot: &Slot, place: Bounds<Pixels>, vertical: bool, force: bool, window: &Window, cx: &mut gpui::App) {
+    let Some(output) = crate::outputs::output_of(window, cx).or_else(|| crate::outputs::focused_monitor(cx)) else { return };
+    let catalog = crate::apps::changes::init(cx);
+    let cfg = crate::state::config(cx).read(cx).snapshot();
+    let windows = crate::windows::init(cx);
+    let item = menu_item(slot, windows.read(cx).list(), &catalog.read(cx).apps, &cfg.dock);
+    let (bar, screen) = (window.viewport_size(), super::dock::output_size(&output, cx));
+    let at = crate::bar_menu::on_output(
+        (f32::from(place.origin.x), f32::from(place.origin.y)),
+        (f32::from(bar.width), f32::from(bar.height)),
+        screen,
+        cfg.bar().position,
+    );
+    let (w, h) = (f32::from(place.size.width), f32::from(place.size.height));
+    let far = if vertical { at.0 + w / 2.0 > screen.0 / 2.0 } else { at.1 + h / 2.0 > screen.1 / 2.0 };
+    let edge = match (vertical, far) {
+        (true, true) => BarPosition::Right,
+        (true, false) => BarPosition::Left,
+        (false, true) => BarPosition::Bottom,
+        (false, false) => BarPosition::Top,
+    };
+    super::dock::menu::open_from_bar(item, slot.part, force, output, (at.0, at.1, w, h), edge, cx);
 }
 
 fn launch(key: &str, cx: &mut gpui::App) {
@@ -447,13 +516,14 @@ pub fn register(r: &mut PluginRegistry) {
             Some(Zone::Center),
         )
         .opt_in(),
-        |window, cx, _| {
+        |window, cx, panel_cx| {
+            let monitor: SharedString = panel_cx.monitor().to_string().into();
             let windows = crate::windows::init(cx);
             let catalog = crate::apps::changes::init(cx);
             let (followed, installed) = (windows.clone(), catalog.clone());
             let settings = Rc::new(Settings::default());
             let looks = settings.clone();
-            let panel = previews::panel(window, cx);
+            let panel = previews::panel(monitor.clone(), window, cx);
             // Where each button is drawn, for its panel to come out of.
             let places: RefCell<Vec<crate::peek::Place>> = RefCell::default();
             let bar = domain_view_observing(
@@ -479,6 +549,7 @@ pub fn register(r: &mut PluginRegistry) {
                     let clients: Vec<(String, bool)> = if list.is_empty() {
                         hub.clients
                             .iter()
+                            .filter(|c| only_on(&s, &monitor).is_none_or(|on| c.monitor.is_empty() || c.monitor == on))
                             .map(|c| (c.app_id.clone(), c.focused))
                             .collect()
                     } else {
@@ -489,7 +560,7 @@ pub fn register(r: &mut PluginRegistry) {
                     } else {
                         Vec::new()
                     };
-                    let mut slots = slots(&cfg.dock.pinned, list, &clients, &apps);
+                    let mut slots = slots(&cfg.dock.pinned, list, only_on(&s, &monitor), &clients, &apps);
                     if !s.group_windows {
                         slots = ungroup(slots, list);
                     }
@@ -503,9 +574,16 @@ pub fn register(r: &mut PluginRegistry) {
                     } else {
                         BUTTON_PAD_PX
                     };
+                    // A column is no wider than its bar, or the bar leaves it out.
+                    let vertical = crate::bar::vertical(cx_ref);
+                    let (icon, pad) = if vertical { fit_across(crate::bar::across(), icon, pad, if tray { TRAY_PAD_PX } else { 0.0 }) } else { (icon, pad) };
                     let side = icon + pad * 2.0;
                     let tray_h = side + if tray { TRAY_PAD_PX * 2.0 } else { 0.0 };
                     let tray_r = radius(cfg.bar().item_shape, tray_h);
+                    // A press counts over the bar's whole depth, to its edges.
+                    let room = crate::bar::across().max(tray_h);
+                    let reach = crate::bar::reach();
+                    let depth = room + reach * 2.0;
                     let radius = if tray {
                         crate::style::concentric(tray_r, TRAY_PAD_PX)
                     } else {
@@ -538,15 +616,21 @@ pub fn register(r: &mut PluginRegistry) {
                     places.borrow_mut().resize_with(slots.len(), Default::default);
                     let shown = previews::shown(cx_ref);
                     let buttons = slots.into_iter().enumerate().map(|(i, slot)| {
+                        // One copy for all that a press may need.
+                        let slot = Rc::new(slot);
+                        let (slot_menu, slot_middle) = (slot.clone(), slot.clone());
                         let open = shown.as_ref().is_some_and(|about| about.is(&slot));
-                        let preview = (s.previews != TaskbarPreviews::Off && !slot.windows.is_empty()).then(|| (previews::About::of(&slot), places.borrow()[i].clone()));
-                        let hover = preview.clone().filter(|_| s.previews == TaskbarPreviews::Hover);
+                        let place = places.borrow()[i].clone();
+                        let about = (s.previews != TaskbarPreviews::Off && !slot.windows.is_empty()).then(|| previews::About::of(&slot));
+                        let hover = about.clone().filter(|_| s.previews == TaskbarPreviews::Hover).map(|about| (about, place.clone()));
+                        let pictures = about.filter(|_| s.right_click_previews());
                         let urgent = !slot.focused
                             && urgent_ids.iter().any(|u| {
                                 crate::windows::same_app(&slot.key, u)
                                     || crate::windows::same_app(&slot.icon, u)
                             });
-                        let label: Option<SharedString> = labelled(&slot, s.labels).then(|| {
+                        // (A side bar has no room for names.)
+                        let label: Option<SharedString> = (!vertical && labelled(&slot, s.labels)).then(|| {
                             slot.title
                                 .clone()
                                 .or_else(|| {
@@ -563,8 +647,7 @@ pub fn register(r: &mut PluginRegistry) {
                         let count = (s.window_count && slot.windows.len() >= 2)
                             .then_some(slot.windows.len());
                         let labelled = label.is_some();
-                        let (key, middle_key) = (slot.key.clone(), slot.key.clone());
-                        let windows_click = windows.clone();
+                        let (windows_click, windows_middle, middle) = (windows.clone(), windows.clone(), s.middle_click);
                         let mark = indicator(
                             &s,
                             &slot,
@@ -583,8 +666,8 @@ pub fn register(r: &mut PluginRegistry) {
                             FocusStyle::Accent => Some(accent.with_alpha(ACCENT_ALPHA)),
                             FocusStyle::None => None,
                         };
-                        div()
-                            .id(("taskbar-slot", i))
+                        let face = div()
+                            .id("face")
                             .relative()
                             .h(px(side))
                             .min_w(px(side))
@@ -606,8 +689,8 @@ pub fn register(r: &mut PluginRegistry) {
                             .when(urgent, |el| {
                                 el.bg(palette.urgent_coral.with_alpha(URGENT_ALPHA).hsla())
                             })
-                            .hover(|st| st.bg(palette.on_surface.with_alpha(HOVER_ALPHA).hsla()))
-                            .active(|st| st.bg(palette.on_surface.with_alpha(PRESS_ALPHA).hsla()))
+                            .group_hover(BUTTON, |st| st.bg(palette.on_surface.with_alpha(HOVER_ALPHA).hsla()))
+                            .group_active(BUTTON, |st| st.bg(palette.on_surface.with_alpha(PRESS_ALPHA).hsla()))
                             .opacity(if slot.running || !slot.pinned {
                                 1.0
                             } else {
@@ -640,26 +723,6 @@ pub fn register(r: &mut PluginRegistry) {
                                 )
                             })
                             .children(mark)
-                            .when_some(preview, |el, (about, place)| {
-                                el.child(crate::peek::track(&place)).on_mouse_down(MouseButton::Right, move |_, window, cx| {
-                                    cx.stop_propagation();
-                                    let same = previews::shown(cx).as_ref() == Some(&about);
-                                    previews::show(about.clone(), cx);
-                                    crate::peek::toggle(ID, &place, same, window, cx);
-                                })
-                            })
-                            .when_some(hover, |el, (about, place)| {
-                                el.on_hover(move |hovered, window, cx| {
-                                    if !*hovered {
-                                        return crate::peek::left(cx);
-                                    }
-                                    let about = about.clone();
-                                    crate::peek::entered(ID, &place, window, move |cx| {
-                                        previews::show(about, cx);
-                                        true
-                                    }, cx);
-                                })
-                            })
                             // The app whose windows the panel shows.
                             .when(open && !slot.focused, |el| el.bg(palette.on_surface.with_alpha(HOVER_ALPHA).hsla()))
                             .when_some(count, |el, n| {
@@ -688,13 +751,46 @@ pub fn register(r: &mut PluginRegistry) {
                                         .font_features(crate::fonts::tabular_nums())
                                         .child(SharedString::from(n.to_string())),
                                 )
+                            });
+                        div()
+                            .id(("taskbar-slot", i))
+                            .group(BUTTON)
+                            .relative()
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .map(|el| if vertical { el.w(px(depth)).mx(px(-reach)) } else { el.h(px(depth)).my(px(-reach)) })
+                            .child(face)
+                            .child(crate::peek::track(&place))
+                            .on_mouse_down(MouseButton::Right, move |e, window, cx| {
+                                cx.stop_propagation();
+                                let Some(about) = pictures.clone() else {
+                                    crate::peek::end(ID, cx);
+                                    return open_menu(&slot_menu, place.get(), vertical, e.modifiers.alt, window, cx);
+                                };
+                                let same = previews::shown(cx).as_ref() == Some(&about);
+                                previews::show(about.clone(), cx);
+                                crate::peek::toggle(ID, &place, same, window, cx);
+                            })
+                            .when_some(hover, |el, (about, place)| {
+                                el.on_hover(move |hovered, window, cx| {
+                                    if !*hovered {
+                                        return crate::peek::left(cx);
+                                    }
+                                    let about = about.clone();
+                                    crate::peek::entered(ID, &place, window, move |cx| {
+                                        previews::show(about, cx);
+                                        true
+                                    }, cx);
+                                })
                             })
                             .on_click(move |_, _, cx| {
                                 cx.stop_propagation();
                                 crate::peek::end(ID, cx);
                                 let w = windows_click.read(cx);
                                 match click(&slot, w.list()) {
-                                    Click::Launch => launch(&key, cx),
+                                    Click::Launch => launch(&slot.key, cx),
                                     Click::Focus(id) => {
                                         if w.list().iter().any(|t| t.id == id && t.minimized) {
                                             w.send(ToplevelCommand::SetMinimized(id, false));
@@ -708,16 +804,25 @@ pub fn register(r: &mut PluginRegistry) {
                             })
                             .on_mouse_down(MouseButton::Middle, move |_, _, cx| {
                                 cx.stop_propagation();
-                                launch(&middle_key, cx);
+                                let list = windows_middle.read(cx).list();
+                                let mine: Vec<Toplevel> = slot_middle.windows.iter().filter_map(|id| list.iter().find(|w| w.id == *id)).cloned().collect();
+                                match super::dock::model::middle_click_closes(middle, &mine) {
+                                    Some(id) => crate::windows::close(id, cx),
+                                    None => launch(&slot_middle.key, cx),
+                                }
                             })
                     });
-                    let row = div().row().items_center().gap(px(s.spacing));
+                    let row = div().relative().flex_none().items_center().gap(px(s.spacing)).map(|el| if vertical { el.flex().flex_col().w(px(room)) } else { el.row().h(px(room)) });
                     if !tray {
                         return row.children(buttons).into_any_element();
                     }
+                    // The tray lies under the buttons, in the middle of the bar.
+                    let row = if vertical { row.py(px(TRAY_PAD_PX)) } else { row.px(px(TRAY_PAD_PX)) };
+                    let off = px((room - tray_h) / 2.0);
+                    let under = div().absolute().map(|el| if vertical { el.top_0().bottom_0().left(off).w(px(tray_h)) } else { el.left_0().right_0().top(off).h(px(tray_h)) });
                     // On a bar of glass it is a raised part of it.
                     if let Some(veil) = crate::glass::on_bar(palette, window, cx) {
-                        return row.p(px(TRAY_PAD_PX)).rounded(px(tray_r)).bg(veil.hsla()).children(buttons).into_any_element();
+                        return row.child(under.rounded(px(tray_r)).bg(veil.hsla())).children(buttons).into_any_element();
                     }
                     // A tray of the dock's glass (classic or liquid) under the buttons.
                     let d = &cfg.dock;
@@ -738,7 +843,7 @@ pub fn register(r: &mut PluginRegistry) {
                         grain: s.grain(),
                     };
                     let plate = crate::components::materials::dress(
-                        row.relative().p(px(TRAY_PAD_PX)),
+                        under,
                         &material,
                         None,
                         tray_h,
@@ -748,7 +853,7 @@ pub fn register(r: &mut PluginRegistry) {
                         Some(window.window_handle()),
                         cx,
                     );
-                    plate.children(buttons).into_any_element()
+                    row.child(plate).children(buttons).into_any_element()
                 },
                 window,
                 cx,
@@ -794,7 +899,7 @@ mod tests {
             win(3, "foot", false),
             win(4, mandara_core::SHELL_APP_ID, false),
         ];
-        let s = slots(&pinned, &windows, &[], &[]);
+        let s = slots(&pinned, &windows, None, &[], &[]);
         let keys: Vec<&str> = s.iter().map(|s| s.key.as_str()).collect();
         assert_eq!(
             keys,
@@ -807,13 +912,41 @@ mod tests {
     }
 
     #[test]
+    fn a_column_of_buttons_fits_its_side_bar() {
+        assert_eq!(fit_across(40.0, 18.0, 5.0, 0.0), (18.0, 5.0));
+        assert_eq!(fit_across(26.0, 18.0, 5.0, 0.0), (18.0, 4.0));
+        assert_eq!(fit_across(26.0, 18.0, 5.0, 2.0), (18.0, 2.0));
+        assert_eq!(fit_across(14.0, 18.0, 5.0, 0.0), (14.0, 0.0));
+        assert_eq!(fit_across(0.0, 18.0, 5.0, 2.0), (18.0, 5.0));
+    }
+
+    #[test]
+    fn a_bar_can_keep_to_the_windows_of_its_own_display() {
+        let on = |mut w: Toplevel, output: &str| {
+            w.outputs = vec![output.into()];
+            w
+        };
+        let windows = [on(win(1, "foot", false), "DP-1"), on(win(2, "foot", true), "DP-2"), on(win(3, "zed", false), "DP-2"), win(4, "gimp", false)];
+        let pinned = ["zed".to_string()];
+        let s = slots(&pinned, &windows, Some("DP-1"), &[], &[]);
+        assert_eq!(s.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), ["zed", "foot", "gimp"], "pins stay, and a window that tells no display is everywhere");
+        assert!(!s[0].running && s[0].part, "zed runs, on the other display");
+        assert!(s[1].windows == [1] && !s[1].focused && s[1].part);
+        assert!(!s[2].part);
+        let all = slots(&pinned, &windows, None, &[], &[]);
+        assert!(all[1].windows == [1, 2] && all.iter().all(|s| !s.part));
+        let own = |isolate_displays| TaskbarSettings { isolate_displays, ..Default::default() };
+        assert_eq!((only_on(&own(true), "DP-1"), only_on(&own(true), ""), only_on(&own(false), "DP-1")), (Some("DP-1"), None, None));
+    }
+
+    #[test]
     fn clicks_start_focus_cycle_and_minimize() {
         let windows = [
             win(1, "foot", true),
             win(2, "foot", false),
             win(3, "zed", false),
         ];
-        let s = slots(&[], &windows, &[], &[]);
+        let s = slots(&[], &windows, None, &[], &[]);
         assert_eq!(
             click(&s[0], &windows),
             Click::Focus(2),
@@ -821,9 +954,9 @@ mod tests {
         );
         assert_eq!(click(&s[1], &windows), Click::Focus(3));
         let one = [win(5, "zed", true)];
-        let s = slots(&[], &one, &[], &[]);
+        let s = slots(&[], &one, None, &[], &[]);
         assert_eq!(click(&s[0], &one), Click::Minimize(5));
-        let pinned = slots(&["zed".to_string()], &[], &[], &[]);
+        let pinned = slots(&["zed".to_string()], &[], None, &[], &[]);
         assert_eq!(click(&pinned[0], &[]), Click::Launch);
     }
 
@@ -833,6 +966,7 @@ mod tests {
         let s = slots(
             &["firefox".to_string()],
             &[],
+            None,
             &[("firefox".into(), true), ("foot".into(), false)],
             &[],
         );
@@ -854,7 +988,7 @@ mod tests {
             win(3, "foot", true),
             win(5, "zed", false),
         ];
-        let grouped = slots(&["firefox".to_string()], &windows, &[], &[]);
+        let grouped = slots(&["firefox".to_string()], &windows, None, &[], &[]);
         let s = ungroup(grouped, &windows);
         let keys: Vec<(&str, &[u64])> = s
             .iter()
@@ -894,6 +1028,7 @@ mod tests {
             focused: false,
             alone: false,
             title: None,
+            part: false,
         }];
         for i in 0..MAX_SLOTS as u64 - 1 {
             slots.push(Slot {
@@ -905,6 +1040,7 @@ mod tests {
                 focused: false,
                 alone: false,
                 title: None,
+                part: false,
             });
         }
         assert_eq!(ungroup(slots, &many).len(), MAX_SLOTS);
@@ -922,7 +1058,7 @@ mod tests {
     #[test]
     fn labels_follow_the_setting() {
         let windows = [win(1, "foot", true), win(2, "zed", false)];
-        let s = slots(&["firefox".to_string()], &windows, &[], &[]);
+        let s = slots(&["firefox".to_string()], &windows, None, &[], &[]);
         let shown = |l: TaskbarLabels| s.iter().filter(|x| labelled(x, l)).count();
         assert_eq!(
             (

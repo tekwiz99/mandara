@@ -138,7 +138,7 @@ pub(crate) fn open_from_chip(rows: Vec<BarMenuItem>, window: &Window, cx: &mut A
 
 /// `at` in a bar's surface as a point of its output: a bottom bar's surface
 /// ends at the output's bottom, a right bar's at its right edge.
-fn on_output(at: (f32, f32), bar: (f32, f32), output: (f32, f32), position: mandara_config::BarPosition) -> (f32, f32) {
+pub(crate) fn on_output(at: (f32, f32), bar: (f32, f32), output: (f32, f32), position: mandara_config::BarPosition) -> (f32, f32) {
     match position {
         mandara_config::BarPosition::Bottom => (at.0, at.1 + output.1 - bar.1),
         mandara_config::BarPosition::Right => (at.0 + output.0 - bar.0, at.1),

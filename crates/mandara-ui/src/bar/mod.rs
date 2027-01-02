@@ -25,6 +25,8 @@ thread_local! {
     /// The room across the bar for the item being laid out right now, px,
     /// set with the axis (unlimited in a panel).
     static ROOM: Cell<f32> = const { Cell::new(f32::INFINITY) };
+    /// From the item's box to the bar's edges, px, set with the room.
+    static REACH: Cell<f32> = const { Cell::new(0.0) };
 }
 
 /// Whether the bar item or panel being drawn sits on a side bar: bar
@@ -49,13 +51,21 @@ pub fn across() -> f32 {
     Some(ROOM.get()).filter(|room| room.is_finite()).unwrap_or(0.0)
 }
 
-/// Runs `f` with [`vertical`] and [`fn@across`] answering for an item with
-/// `room` across a side bar (`axis`) or a top or bottom one.
-fn with_axis<R>(axis: bool, room: f32, f: impl FnOnce() -> R) -> R {
-    let before = (AXIS.with(|a| a.replace(Some(axis))), ROOM.with(|r| r.replace(room)));
+/// How far the bar goes on past the item's box on either side, px: what a
+/// press at the very edge of the screen may still count for.
+pub fn reach() -> f32 {
+    REACH.get()
+}
+
+/// Runs `f` with [`vertical`], [`fn@across`] and [`fn@reach`] answering for an
+/// item with `room` across a side bar (`axis`) or a top or bottom one, whose
+/// edges are `reach` further out.
+fn with_axis<R>(axis: bool, room: f32, reach: f32, f: impl FnOnce() -> R) -> R {
+    let before = (AXIS.replace(Some(axis)), ROOM.replace(room), REACH.replace(reach));
     let out = f();
-    AXIS.with(|a| a.set(before.0));
-    ROOM.with(|r| r.set(before.1));
+    AXIS.set(before.0);
+    ROOM.set(before.1);
+    REACH.set(before.2);
     out
 }
 
@@ -126,6 +136,7 @@ pub(crate) fn bar_for_plugin<'a>(
 pub struct Oriented {
     vertical: bool,
     room: f32,
+    reach: f32,
     child: AnyElement,
 }
 
@@ -134,6 +145,7 @@ pub fn oriented(vertical: bool, child: impl IntoElement) -> Oriented {
     Oriented {
         vertical,
         room: f32::INFINITY,
+        reach: 0.0,
         child: child.into_any_element(),
     }
 }
@@ -142,6 +154,11 @@ impl Oriented {
     /// The room across the bar for the item ([`fn@across`]).
     pub fn room(self, room: f32) -> Self {
         Self { room, ..self }
+    }
+
+    /// From the item's box to the bar's edges ([`fn@reach`]).
+    pub fn reach(self, reach: f32) -> Self {
+        Self { reach, ..self }
     }
 }
 
@@ -174,7 +191,7 @@ impl gpui::Element for Oriented {
     ) -> (LayoutId, ()) {
         // Uncached views render here.
         (
-            with_axis(self.vertical, self.room, || self.child.request_layout(window, cx)),
+            with_axis(self.vertical, self.room, self.reach, || self.child.request_layout(window, cx)),
             (),
         )
     }
@@ -189,7 +206,7 @@ impl gpui::Element for Oriented {
         cx: &mut App,
     ) {
         // Cached views re-render here.
-        with_axis(self.vertical, self.room, || {
+        with_axis(self.vertical, self.room, self.reach, || {
             self.child.prepaint(window, cx);
         });
     }
@@ -204,7 +221,7 @@ impl gpui::Element for Oriented {
         window: &mut Window,
         cx: &mut App,
     ) {
-        with_axis(self.vertical, self.room, || self.child.paint(window, cx));
+        with_axis(self.vertical, self.room, self.reach, || self.child.paint(window, cx));
     }
 }
 
@@ -303,14 +320,14 @@ mod tests {
 
     #[test]
     fn the_axis_and_the_room_are_scoped_and_nest() {
-        let now = || (AXIS.get(), across());
-        assert_eq!(now(), (None, 0.0));
-        with_axis(true, 32.0, || {
-            assert_eq!(now(), (Some(true), 32.0));
-            with_axis(false, 28.0, || assert_eq!(now(), (Some(false), 28.0)));
-            with_axis(true, f32::INFINITY, || assert_eq!(now(), (Some(true), 0.0), "a panel is unbounded"));
-            assert_eq!(now(), (Some(true), 32.0), "an inner item restores the outer one's");
+        let now = || (AXIS.get(), across(), reach());
+        assert_eq!(now(), (None, 0.0, 0.0));
+        with_axis(true, 32.0, 3.0, || {
+            assert_eq!(now(), (Some(true), 32.0, 3.0));
+            with_axis(false, 28.0, 0.0, || assert_eq!(now(), (Some(false), 28.0, 0.0)));
+            with_axis(true, f32::INFINITY, 0.0, || assert_eq!(now(), (Some(true), 0.0, 0.0), "a panel is unbounded"));
+            assert_eq!(now(), (Some(true), 32.0, 3.0), "an inner item restores the outer one's");
         });
-        assert_eq!(now(), (None, 0.0));
+        assert_eq!(now(), (None, 0.0, 0.0));
     }
 }

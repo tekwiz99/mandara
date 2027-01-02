@@ -86,6 +86,8 @@ struct Slot {
     measured_cross: Rc<Cell<f32>>,
     /// The room for it there, which [`ChipHost`] draws it for.
     room: Rc<Cell<f32>>,
+    /// From its box to the bar's edges.
+    reach: Rc<Cell<f32>>,
     /// The most content length this frame's zone fitting leaves the slot
     /// along the bar ([`layout::fit_slots`]); `None` while it is left out of
     /// a full zone.
@@ -438,6 +440,8 @@ pub struct ChipHost {
     measured_cross: Rc<Cell<f32>>,
     /// The room for it there, which the shell sets as it places the chip.
     room: Rc<Cell<f32>>,
+    /// From its box to the bar's edges, set with it.
+    reach: Rc<Cell<f32>>,
     /// Laid out for a side bar: content stacks in a column.
     vertical: bool,
     /// The bar's `icon_scale`, so its icons follow the bar it sits on.
@@ -487,7 +491,7 @@ impl Render for ChipHost {
                     // Typography → Bar font.
                     .font_family(crate::fonts::fonts(cx).bar)
                     // The plugin draws its column form in a side bar.
-                    .child(crate::bar::oriented(vertical, self.view.clone()).room(self.room.get()))
+                    .child(crate::bar::oriented(vertical, self.view.clone()).room(self.room.get()).reach(self.reach.get()))
                     .child(
                         canvas(
                             move |bounds, window, _| {
@@ -1170,6 +1174,7 @@ impl ShellView {
         let measured = Rc::new(Cell::new(0.0));
         let measured_cross = Rc::new(Cell::new(0.0));
         let room = Rc::new(Cell::new(f32::INFINITY));
+        let reach = Rc::new(Cell::new(0.0));
         let shell_id = cx.entity_id();
         let host = instance.bar.map(|view| {
             cx.new(|_| ChipHost {
@@ -1177,6 +1182,7 @@ impl ShellView {
                 measured: measured.clone(),
                 measured_cross: measured_cross.clone(),
                 room: room.clone(),
+                reach: reach.clone(),
                 vertical,
                 icon_scale,
                 shell: shell_id,
@@ -1194,6 +1200,7 @@ impl ShellView {
             measured,
             measured_cross,
             room,
+            reach,
             limit: Cell::new(Some(f32::INFINITY)),
             vertical,
             icon_scale,
@@ -4896,7 +4903,9 @@ impl Render for ShellView {
                     continue;
                 };
                 // A bar made slimmer or wider: the item fits itself anew.
-                if slot.room.replace(look.room) != look.room {
+                // (Beside another row there is a neighbour where the edge would be.)
+                let reach = if zm.max_zone_rows() > 1 { 0.0 } else if zm.attached() { zm.chip_inset() } else { zm.pill_inset() };
+                if (slot.room.replace(look.room), slot.reach.replace(reach)) != (look.room, reach) {
                     let host = host.entity_id();
                     window.on_next_frame(move |_, cx| cx.notify(host));
                 }
