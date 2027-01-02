@@ -6,6 +6,8 @@ About → What's new shows it too.
 
 ## Unreleased
 
+## 0.94.0 — 2027-01-02
+
 A taskbar that knows its own display, with a menu on every app. And liquid glass
 all the way down to the cards and buttons.
 
