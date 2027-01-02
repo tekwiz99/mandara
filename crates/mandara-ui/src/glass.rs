@@ -170,7 +170,7 @@ pub(crate) fn retry(cx: &mut App) {
 
 /// Whether the wallpaper shows through glass on `window`'s display now, or
 /// on any for Studio, which knows none.
-fn showing(window: &Window, cx: &mut App) -> bool {
+pub(crate) fn showing(window: &Window, cx: &mut App) -> bool {
     let own = cx.has_global::<crate::overlays::Outputs>().then(|| crate::outputs::name_of(window, cx)).flatten();
     match own {
         Some(monitor) => look(&monitor, cx).is_some(),
