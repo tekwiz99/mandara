@@ -6,6 +6,8 @@ About → What's new shows it too.
 
 ## Unreleased
 
+## 0.93.0 — 2027-01-02
+
 Change your Look, and the desktop rearranges itself: every item flies to its new place.
 Material 3 has bold headlines, and desktop widgets made of shapes and waves.
 
