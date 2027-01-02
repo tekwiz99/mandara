@@ -9,6 +9,7 @@
 
 // AI agents: follow the rules for plugin code in docs/performance.md.
 
+use crate::components::glass::Lit as _;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::{Arc, Weak};
@@ -17,7 +18,7 @@ use gpui::{
     AnyElement, App, AppContext as _, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement, Pixels, SharedString, Size, StatefulInteractiveElement, Styled, Window,
     canvas, div, prelude::FluentBuilder as _, px, size, svg, uniform_list,
 };
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk, tn};
 use mandara_plugins::{PanelCx, PanelSpec};
 use mandara_services::quran::player::Status;
@@ -32,7 +33,7 @@ use super::super::model_view;
 use super::super::jannah::art as jart;
 use super::super::jannah::panel::{ARCH_ALPHA, ARCH_INNER_SHARE, ARCH_INSET, DAWN_GLOW, DAWN_H, DAWN_TOP_SHARE, DAWN_W, HERO_ANGLE_DEG, HERO_DARK, HERO_LIGHT, HERO_PRIMARY_SHARE, LATTICE_ALPHA, tone};
 use super::super::reading;
-use super::super::panel_fx::{header_h, PanelShape, WASH_SOFT, alpha, empty_state, glass_card, glow, header, pill_button, rim, section, wash};
+use super::super::panel_fx::{header_h, PanelShape, WASH_SOFT, alpha, empty_state, glass_card, glow, header, pill_button, section, wash};
 use super::reader::Reader;
 use super::{ARABIC_LINE_EM, Book, Data, Open, Shared, arabic_ui, ayah_mark, book, changed, continue_at, copy_text, digits, ensure, gold, model, play, play_from, settings, toggle_bookmark};
 use crate::components::notice::{Level, notice};
@@ -198,12 +199,6 @@ pub(super) fn refresh(shared: &Shared, cx: &mut App) {
     views.notify(cx);
 }
 
-/// The hero backdrop: Jannah's emerald → teal, tinted by the theme.
-pub(super) fn hero_bg(palette: &MandaraPalette) -> gpui::Background {
-    let (a, b) = share_ground(palette);
-    oklab_gradient(HERO_ANGLE_DEG, a, b)
-}
-
 /// The faint star lattice laid over a hero, `width` wide.
 pub(super) fn lattice(width: f32, palette: &MandaraPalette) -> impl IntoElement {
     svg().path(jart::LATTICE_PATH).absolute().top_0().left_0().size(px(width)).text_color(gold(palette).with_alpha(alpha(LATTICE_ALPHA, palette)).hsla())
@@ -247,6 +242,7 @@ pub(super) fn ref_chip(id: impl Into<gpui::ElementId>, book: &Book, g: u16, ui: 
         .font_weight(FontWeight::SEMIBOLD)
         .font_features(tabular_nums())
         .text_color(g_.hsla())
+        .lit_button(CHIP_H)
         .child(div().truncate().child(book.reference(g)))
         .on_click({
             // Translated now, in the plugin's language (the click comes later).
@@ -608,6 +604,7 @@ fn filter_chip(id: &'static str, label: &'static str, active: bool, palette: &Ma
         .font_weight(if active { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
         .when(active, |el| el.bg(g.with_alpha(alpha(CHIP_FILL, palette)).hsla()).text_color(g.hsla()))
         .when(!active, |el| el.bg(wash(WASH_SOFT, palette).hsla()).text_color(palette.on_surface_variant.hsla()))
+        .lit_button(CHIPS_H)
         .child(label)
         .on_click(move |_, _, cx| on_click(cx))
         .into_any_element()
@@ -675,10 +672,8 @@ fn download_card(shared: &Shared, palette: &MandaraPalette, radius: f32) -> AnyE
         .relative()
         .w_full()
         .h(px(DOWNLOAD_H))
-        .rounded(px(radius))
+        .ground(HERO_ANGLE_DEG, share_ground(palette), radius, palette)
         .overflow_hidden()
-        .bg(hero_bg(palette))
-        .shadow(rim(palette))
         .child(lattice(INNER_W, palette))
         .child(dawn(INNER_W, DOWNLOAD_RING_PX * 0.55, palette))
         .child(
@@ -814,10 +809,8 @@ fn continue_hero(c: &Ctx, window: &mut Window, cx: &mut App) -> AnyElement {
     div()
         .relative()
         .w_full()
-        .rounded(px(c.radius))
+        .ground(HERO_ANGLE_DEG, share_ground(palette), c.radius, palette)
         .overflow_hidden()
-        .bg(hero_bg(palette))
-        .shadow(rim(palette))
         .child(lattice(INNER_W, palette))
         .child(
             div()
@@ -948,10 +941,8 @@ fn today_card(c: &Ctx, window: &mut Window, cx: &mut App) -> Option<AnyElement> 
         div()
             .relative()
             .w_full()
-            .rounded(px(c.radius))
+            .ground(HERO_ANGLE_DEG, share_ground(palette), c.radius, palette)
             .overflow_hidden()
-            .bg(hero_bg(palette))
-            .shadow(rim(palette))
             .child(lattice(INNER_W, palette))
             .child(dawn(INNER_W, ARCH_INSET + crown_h * DAWN_TOP_SHARE, palette))
             .child(content)
@@ -998,6 +989,7 @@ fn juz_grid(c: &Ctx) -> AnyElement {
             .flex_col()
             .items_center()
             .justify_center()
+            .lit_button(JUZ_TILE_H)
             .child(div().text_size(px(text::body())).font_weight(FontWeight::SEMIBOLD).font_features(tabular_nums()).text_color(if current || done { g.hsla() } else { palette.on_surface.hsla() }).child(digits(j.to_string())))
             .child(div().max_w(px(tile_w - tokens::SM)).truncate().font_family(c.scripture.clone()).text_size(px(JUZ_WORD_PX)).text_color(palette.on_surface_variant.hsla()).child(c.book.juz_words.get(usize::from(j) - 1).cloned().unwrap_or_default()))
             .on_click(move |_, _, cx| open_reader(&shared, &ui, first, cx))

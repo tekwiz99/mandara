@@ -45,6 +45,7 @@
 // 7. Measure release builds before and after. Never give up speed for memory,
 //    never lose an update, and add no other memory allocator.
 
+use crate::components::glass::Lit as _;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::hash::{Hash as _, Hasher as _};
@@ -959,7 +960,8 @@ fn profile_switcher(profiles: &Profiles, switching: Option<&str>, slot: f32, m: 
         .h(px(SEG_H - SEG_PAD * 2.0))
         .rounded(px(inner_r))
         .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, base.mix(from, SEG_TINT.0), base.mix(to, SEG_TINT.1)))
-        .shadow(rim(palette));
+        .when(!crate::style::glass_controls(), |el| el.shadow(rim(palette)))
+        .lit_button(SEG_H);
     let hover = palette.on_surface.with_alpha(alpha(SEG_HOVER, palette));
     let segments = profiles.available.iter().map(|p| {
         let name = p.name.as_str();

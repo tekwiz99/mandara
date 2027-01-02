@@ -16,6 +16,8 @@
 //! `mandara msg keyring-prompt demo` opens it with a fake prompt (no D-Bus;
 //! "wrong" is rejected once, anything else unlocks) for a safe preview.
 
+use crate::glass::{Bodied as _, ReadOn as _};
+use crate::components::glass::Lit as _;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
@@ -412,7 +414,8 @@ impl Render for KeyringDialog {
             window.request_animation_frame();
             return div().id("keyring-root").size_full().track_focus(&self.focus).into_any_element();
         }
-        let p = mandara_core::frame_palette(window, cx);
+        let p = crate::glass::surface_palette(window, cx);
+        let behind = crate::glass::behind_whole(&p, window, cx);
         let f = crate::fonts::fonts(cx);
         self.appear.set_config(if self.closing { SpringConfig::critical(420.0) } else { APPEAR });
         self.appear.set_target(if self.closing { 0.0 } else { 1.0 });
@@ -659,6 +662,7 @@ impl Render for KeyringDialog {
             .shadow(vec![BoxShadow { color: p.primary_glow.with_alpha(0.35).hsla(), offset: point(px(0.0), px(m::GLOW_Y)), blur_radius: px(m::GLOW_BLUR), spread_radius: px(0.0), inset: false }])
             .opacity(if ready || busy { 1.0 } else { 0.55 })
             .cursor_pointer()
+            .lit_button(m::BUTTON_H)
             .child(if busy { t("Checking…").to_string() } else { continue_label })
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.submit();
@@ -676,6 +680,7 @@ impl Render for KeyringDialog {
             .bg(p.surface_container_high.fade(0.55).hsla())
             .hover(|s| s.bg(p.surface_container_high.hsla()))
             .cursor_pointer()
+            .lit_button(m::BUTTON_H)
             .child(cancel_label)
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.cancel(cx)));
 
@@ -689,10 +694,9 @@ impl Render for KeyringDialog {
             .opacity(shown)
             .p(px(m::CARD_PAD))
             .rounded(px(crate::style::radius(m::CARD_RADIUS)))
-            .bg(p.surface_container.fade(0.94).hsla())
-            .border_1()
-            .border_color(p.outline.with_alpha(0.14).hsla())
-            .shadow(card_shadows)
+            .bodied(behind.as_ref(), crate::style::radius(m::CARD_RADIUS), p.surface_container.fade(0.94).hsla())
+            // (Glass has an edge of its own.)
+            .when(behind.is_none(), |el| el.border_1().border_color(p.outline.with_alpha(0.14).hsla()).shadow(card_shadows))
             .flex()
             .flex_col()
             .gap(px(m::CARD_GAP))
@@ -718,7 +722,7 @@ impl Render for KeyringDialog {
             .items_center()
             .justify_center()
             .child(card)
-            .into_any_element()
+            .read_on(behind.as_ref())
     }
 }
 

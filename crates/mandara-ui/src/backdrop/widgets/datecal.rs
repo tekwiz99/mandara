@@ -12,7 +12,7 @@ use mandara_i18n::tk;
 
 use super::actions::Action;
 use super::frame::shape_of;
-use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, caps, face, fit, style, tracked};
+use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, caps, face, fit, style, tracked, wrap};
 use super::lingo::{DayCount, HijriDate, Lingo};
 use super::EventItem;
 
@@ -34,6 +34,8 @@ const CHIP_GAP: f32 = 14.0;
 const ROW_GAP: f32 = 12.0;
 const TITLE: f32 = 19.0;
 const WHEN: f32 = 14.0;
+/// Most lines an event's title takes.
+const EVENT_LINES: usize = 2;
 const TILE_DAY: f32 = 150.0;
 const TILE_SMALL: f32 = 20.0;
 const TILE_GAP: f32 = 4.0;
@@ -221,8 +223,8 @@ fn agenda(w: &DateWidget, events: &[EventItem], now: &DateTime<Local>, l: &Lingo
         let top = y + (chip - mh - dh) / 2.0;
         marks.push(Mark::new(MarkKind::Text { text: mon, style: ms.clone(), x: chip_x + (chip - mw) / 2.0, y: top, w: mw, h: mh }, InkRole::OnAccent));
         marks.push(Mark::new(MarkKind::Text { text: dn, style: ds.clone(), x: chip_x + (chip - dw) / 2.0, y: top + mh, w: dw, h: dh }, InkRole::OnAccent));
-        let title = fit(&e.title, &ts, text_w, m);
-        let (tw, th) = m.measure(&title, &ts);
+        let title = wrap(&e.title, &ts, text_w, EVENT_LINES, m);
+        let th = title.first().map_or(0.0, |line| m.measure(line, &ts).1);
         let when = if e.all_day {
             l.word(tk("All day"))
         } else {
@@ -231,10 +233,16 @@ fn agenda(w: &DateWidget, events: &[EventItem], now: &DateTime<Local>, l: &Lingo
         };
         let (ww, wh) = m.measure(&when, &es);
         let tx = |w0: f32| if l.rtl { text_x + text_w - w0 } else { text_x };
-        let ty = y + (chip - th - wh) / 2.0;
-        marks.push(Mark::new(MarkKind::Text { text: title, style: ts.clone(), x: tx(tw), y: ty, w: tw, h: th }, InkRole::Fg));
-        marks.push(Mark::new(MarkKind::Text { text: when, style: es.clone(), x: tx(ww), y: ty + th, w: ww, h: wh }, InkRole::Fg).dim(face::DIM));
-        y += chip + px(ROW_GAP);
+        let words_h = title.len() as f32 * th + wh;
+        let row = chip.max(words_h);
+        let mut ty = y + (row - words_h) / 2.0;
+        for line in title {
+            let (tw, lh) = m.measure(&line, &ts);
+            marks.push(Mark::new(MarkKind::Text { text: line, style: ts.clone(), x: tx(tw), y: ty, w: tw, h: lh }, InkRole::Fg));
+            ty += th;
+        }
+        marks.push(Mark::new(MarkKind::Text { text: when, style: es.clone(), x: tx(ww), y: ty, w: ww, h: wh }, InkRole::Fg).dim(face::DIM));
+        y += row + px(ROW_GAP);
     }
     marks
 }

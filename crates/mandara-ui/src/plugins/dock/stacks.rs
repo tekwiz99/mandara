@@ -29,6 +29,7 @@
 
 // AI agents: follow the rules for plugin code in docs/performance.md.
 
+use crate::components::glass::Lit as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -1135,6 +1136,7 @@ impl Render for StackPopover {
                         .text_color(accent.hsla())
                         .text_size(px(text::body_s()))
                         .font_weight(FontWeight::MEDIUM)
+                        .lit_button(BUTTON_H)
                         .child(icon(crate::bidi::dir_icon("external"), text::body_s(), accent))
                         .child(t("Open in Files"))
                         .on_click(cx.listener(move |this, _, _, cx| {

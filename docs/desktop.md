@@ -520,6 +520,7 @@ paper without moving the strips away from it.
 Write directly on the desktop: click a to-do's words to edit them, its
 checkbox to change completion, or **Add a task** to create one. Click a
 sticky note or notebook tab to edit the full Markdown note at that widget.
+Long lines wrap to the card, whatever its size.
 **Done** saves; Enter saves a task, and Ctrl+Enter saves a multiline note.
 Escape or the close button cancels. Clicking elsewhere saves before leaving.
 The editor uses the same lists and Markdown files as the plugins, so changes

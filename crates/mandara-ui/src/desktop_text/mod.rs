@@ -29,6 +29,10 @@ use store::Target;
 
 /// A persistent rim makes both keyboard actions visible on a filled card.
 const FOCUS_RIM_PX: f32 = 2.0;
+/// How tall Done and the cross are, and how far Done goes to its ink under
+/// the pointer.
+const BUTTON_PX: f32 = 30.0;
+const DONE_HOVER: f32 = 0.1;
 /// The shipped cross makes the cancel action visible beside Done.
 const CANCEL_ICON: &str = "close";
 
@@ -136,7 +140,8 @@ fn open_new(widget: String, action: Action, placement: Placement, cx: &mut App) 
     if let WindowKind::LayerShell(layer) = &mut options.kind {
         layer.margin = Some((px(y), gpui::Pixels::ZERO, gpui::Pixels::ZERO, px(x)));
     }
-    match cx.open_window(options, move |window, cx| cx.new(|cx| Editor::new(widget, target, Draft::new(original), note_title, window, cx))) {
+    let place = (placement.output, (x, y));
+    match cx.open_window(options, move |window, cx| cx.new(|cx| Editor::new(widget, place, target, Draft::new(original), note_title, window, cx))) {
         Ok(handle) => {
             cx.set_global(Open(Some(handle)));
             crate::backdrop::text_editing(true, cx);
@@ -149,6 +154,8 @@ fn open_new(widget: String, action: Action, placement: Placement, cx: &mut App) 
 /// opened, and the save in flight. One at most, held in `Open`.
 struct Editor {
     widget: String,
+    /// The display it is on and where, for the glass it is made of.
+    place: (String, (f32, f32)),
     target: Target,
     draft: Draft,
     note_title: Option<String>,
@@ -166,7 +173,7 @@ impl Editor {
     /// Builds the field and saves (then closes) when the widget is hidden,
     /// the editor loses activation for longer than the settle time, or
     /// another window takes focus.
-    fn new(widget: String, target: Target, draft: Draft, note_title: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(widget: String, place: (String, (f32, f32)), target: Target, draft: Draft, note_title: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let weak = cx.weak_entity();
         let value = draft.text().to_owned();
         let field = cx.new(|cx| {
@@ -183,7 +190,7 @@ impl Editor {
                 cx,
             );
             let field = field.parent_commits();
-            if target.multiline() { field.multiline().markdown() } else { field }
+            if target.multiline() { field.multiline().markdown().fills() } else { field }
         });
         field.update(cx, |field, cx| field.focus(window, cx));
         cx.observe(&field, |_, _, cx| cx.notify()).detach();
@@ -228,7 +235,7 @@ impl Editor {
         })
         .detach();
         let notes_root = target.multiline().then(|| productivity(cx).read(cx).notes.root.clone());
-        Self { widget, target, draft, note_title, field, save_focus: cx.focus_handle(), cancel_focus: cx.focus_handle(), error: None, settle: None, saving: false, notes_root, next: continuation::Continuation::new() }
+        Self { widget, place, target, draft, note_title, field, save_focus: cx.focus_handle(), cancel_focus: cx.focus_handle(), error: None, settle: None, saving: false, notes_root, next: continuation::Continuation::new() }
     }
 
     /// Saves the draft (checked against the text it opened, on the worker)
@@ -363,7 +370,38 @@ impl Editor {
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = mandara_core::frame_palette(window, cx);
-        card(&palette)
+        let behind = crate::glass::behind(&self.place.0, self.place.1, &palette, window, cx);
+        let radius = crate::style::card_radius();
+        let (surface, palette) = match &behind {
+            Some(behind) => (div().relative().p(px(crate::style::card_padding())).child(behind.pane(px(radius))), crate::glass::on_glass(palette)),
+            None => (card(&palette), palette),
+        };
+        // (Inside the button, so that it never changes its size.)
+        let ring = |focus: &FocusHandle| focus.is_focused(window).then(|| div().absolute().inset_0().rounded_full().border(px(FOCUS_RIM_PX)).border_color(palette.on_surface.hsla()));
+        let editor = cx.weak_entity();
+        let cancel = div()
+            .id("desktop-text-cancel-focus")
+            .relative()
+            .role(gpui::accesskit::Role::Button)
+            .aria_label(t("Cancel"))
+            .track_focus(&self.cancel_focus)
+            .tab_index(0)
+            .child(crate::kit::icon_button("desktop-text-cancel", CANCEL_ICON, BUTTON_PX, palette.on_surface, None, move |window, cx| {
+                let _ = editor.update(cx, |editor, cx| editor.close(window, cx));
+            }))
+            .children(ring(&self.cancel_focus));
+        let hover = palette.primary.mix(palette.on_primary, DONE_HOVER);
+        let save = div().id("desktop-text-save").relative().track_focus(&self.save_focus).tab_index(0).role(gpui::accesskit::Role::Button).aria_label(t("Done")).h(px(BUTTON_PX)).px(px(tokens::MD)).flex_none().row().items_center().cursor_pointer();
+        let ink = crate::components::buttons::Ink { bg: Some(palette.primary), hover, outline: None };
+        let save = crate::components::buttons::designed(save, "desktop-text-save", BUTTON_PX, false, ink, Some(&palette), |el| el.rounded_full().bg(palette.primary.hsla()).hover(move |s| s.bg(hover.hsla())))
+            .text_color(palette.on_primary.hsla())
+            .font_weight(gpui::FontWeight::SEMIBOLD)
+            .child(if self.saving { t("Saving…") } else { t("Done") })
+            .children(ring(&self.save_focus))
+            .on_click(cx.listener(|editor, _, window, cx| {
+                editor.finish(window, cx);
+            }));
+        surface
             .id("desktop-text-editor")
             .size_full()
             .flex()
@@ -374,49 +412,14 @@ impl Render for Editor {
             .text_color(palette.on_surface.hsla())
             .capture_key_down(cx.listener(Self::key))
             .child(
-                div().row().items_center().justify_between().child(crate::kit::title(if self.target.multiline() { t("Notes") } else { t("To-do") }, &palette)).child(
-                    div()
-                        .row()
-                        .items_center()
-                        .gap(px(tokens::SM))
-                        .child(
-                            div()
-                                .id("desktop-text-cancel")
-                                .track_focus(&self.cancel_focus)
-                                .tab_index(0)
-                                .role(gpui::accesskit::Role::Button)
-                                .aria_label(t("Cancel"))
-                                .cursor_pointer()
-                                .border(px(FOCUS_RIM_PX))
-                                .border_color(if self.cancel_focus.is_focused(window) { palette.primary.hsla() } else { palette.surface_container.hsla() })
-                                .rounded(px(tokens::SM))
-                                .p(px(tokens::SM))
-                                .child(crate::icons::icon(CANCEL_ICON, tokens::LG, palette.on_surface))
-                                .on_click(cx.listener(|editor, _, window, cx| editor.close(window, cx))),
-                        )
-                        .child(
-                            div()
-                                .id("desktop-text-save")
-                                .track_focus(&self.save_focus)
-                                .tab_index(0)
-                                .role(gpui::accesskit::Role::Button)
-                                .aria_label(t("Done"))
-                                .cursor_pointer()
-                                .border(px(FOCUS_RIM_PX))
-                                .border_color(if self.save_focus.is_focused(window) { palette.on_surface.hsla() } else { palette.primary.hsla() })
-                                .rounded(px(tokens::SM))
-                                .px(px(tokens::MD))
-                                .py(px(tokens::SM))
-                                .bg(palette.primary.hsla())
-                                .text_color(palette.on_primary.hsla())
-                                .child(if self.saving { t("Saving…") } else { t("Done") })
-                                .on_click(cx.listener(|editor, _, window, cx| {
-                                    editor.finish(window, cx);
-                                })),
-                        ),
-                ),
+                div()
+                    .row()
+                    .items_center()
+                    .justify_between()
+                    .child(crate::kit::title(if self.target.multiline() { t("Notes") } else { t("To-do") }, &palette))
+                    .child(div().row().items_center().gap(px(tokens::SM)).child(cancel).child(save)),
             )
-            .child(div().id("desktop-text-scroll").flex_1().min_h_0().overflow_y_scroll().child(self.field.clone()))
+            .child(div().id("desktop-text-scroll").flex_1().min_h_0().flex().flex_col().overflow_y_scroll().child(self.field.clone()))
             .when_some(self.error.as_ref(), |element, error| element.child(div().text_color(palette.urgent_coral.hsla()).child(error.clone())))
     }
 }

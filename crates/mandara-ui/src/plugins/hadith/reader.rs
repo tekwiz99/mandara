@@ -16,10 +16,11 @@
 
 // AI agents: follow the rules for plugin code in docs/performance.md.
 
+use crate::components::glass::Lit as _;
 use std::time::Duration;
 
 use gpui::{AnyElement, App, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px, svg};
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{t, tf};
 use mandara_services::hadith::{Collection, Grade, GradeClass};
 use mandara_theme::{Color, MandaraPalette};
@@ -28,7 +29,7 @@ use super::super::extras::caption;
 use super::super::jannah::art::LATTICE_PATH;
 use super::super::jannah::gold;
 use super::super::jannah::panel::{CHIP_FILL, DAWN_GLOW, HERO_ANGLE_DEG, HERO_DARK, HERO_LIGHT, LATTICE_ALPHA, MEANING_LINE_EM, tone};
-use super::super::panel_fx::{alpha, glow, rim};
+use super::super::panel_fx::{alpha, glow};
 use super::super::reading;
 use super::art::{HEADPIECE_PATH, HEADPIECE_VIEW};
 use super::panel::Ctx;
@@ -271,10 +272,8 @@ pub(super) fn card(c: &Ctx, s: &Shown, mode: Mode, window: &mut Window, cx: &mut
     div()
         .relative()
         .w_full()
-        .rounded(px(c.radius))
+        .ground(HERO_ANGLE_DEG, (a, b), c.radius, palette)
         .overflow_hidden()
-        .bg(oklab_gradient(HERO_ANGLE_DEG, a, b))
-        .shadow(rim(palette))
         .child(svg().path(LATTICE_PATH).absolute().top_0().left_0().size(px(inner_w)).text_color(g.with_alpha(alpha(LATTICE_ALPHA, palette)).hsla()))
         .child(div().absolute().top(px(DAWN_TOP)).left(px((inner_w - DAWN_W) / 2.0)).w(px(DAWN_W)).h(px(DAWN_H)).rounded_full().shadow(vec![glow(g.with_alpha(DAWN_GLOW.0), DAWN_GLOW.1, DAWN_GLOW.2, 0.0)]))
         .child(content)
@@ -314,6 +313,7 @@ fn actions(c: &Ctx, s: &Shown, mode: &Mode) -> AnyElement {
         .font_weight(FontWeight::SEMIBOLD)
         .font_features(tabular_nums())
         .text_color(g.hsla())
+        .lit_button(CHIP_H)
         .child(div().truncate().child(chip_text))
         .on_click(move |_, _, cx| {
             cx.write_to_clipboard(gpui::ClipboardItem::new_string(cite.clone()));

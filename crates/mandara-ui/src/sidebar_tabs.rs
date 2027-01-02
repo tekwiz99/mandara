@@ -23,6 +23,7 @@
 //! * Switching slides the cards in from the side of the new tab (mirrored
 //!   in right-to-left languages) on a spring — instant with reduced motion.
 
+use crate::components::glass::Lit as _;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -1330,6 +1331,7 @@ pub fn empty_tab(palette: &MandaraPalette) -> AnyElement {
                 .text_color(palette.on_primary.hsla())
                 .text_size(px(text::body_s()))
                 .font_weight(FontWeight::SEMIBOLD)
+                .lit_button(EMPTY_BUTTON_H_PX)
                 .child(mandara_i18n::t("Add widgets"))
                 .on_click(|_, _, cx| crate::state::open_studio_at(Some("bars/sidebars/sidebar".into()), cx)),
         )

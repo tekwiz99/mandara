@@ -993,6 +993,7 @@ fn body(p: &Productivity, ui: &Ui, f: &Fields, palette: &MandaraPalette, limit: 
                                 .text_color(palette.on_primary.hsla())
                                 .text_size(px(done_text_px()))
                                 .font_weight(FontWeight::MEDIUM)
+                                .lit_button(BUTTON_PX)
                                 .child(mandara_i18n::t("Done"))
                                 .on_click(move |_, _, cx| close(&ui_done, cx)),
                         ),
@@ -1037,6 +1038,7 @@ fn body(p: &Productivity, ui: &Ui, f: &Fields, palette: &MandaraPalette, limit: 
                     cx.stop_propagation();
                     set_ui(&ui_menu, cx, |u| u.menu = Some(Menu::Note(id)));
                 })
+                .lit_card()
                 .child(
                     div()
                         .row()

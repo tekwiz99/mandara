@@ -2,6 +2,7 @@
 
 // AI agents: follow the rules for plugin code in docs/performance.md.
 
+use crate::components::glass::Lit as _;
 use gpui::{InteractiveElement as _, ParentElement as _, StatefulInteractiveElement as _, Styled as _, prelude::FluentBuilder as _};
 use mandara_core::ToGpui as _;
 use mandara_theme::{Color, MandaraPalette};
@@ -39,7 +40,8 @@ fn shadows(
     surface: MenuTileSurface,
     strength: f32,
 ) -> Vec<gpui::BoxShadow> {
-    let mut shadows = if surface == MenuTileSurface::Flat {
+    // (Glass lights the edge itself.)
+    let mut shadows = if surface == MenuTileSurface::Flat || crate::style::glass_controls() {
         Vec::new()
     } else {
         mandara_core::glass_rim(palette.specular_rim_light, palette.specular_rim_shadow)
@@ -57,11 +59,17 @@ fn shadows(
 }
 
 /// Profile content keeps its photograph, with the same configurable card frame.
+/// [`lit`] adds the edge over the photograph.
 pub(super) fn plain(tile: Tile, palette: &MandaraPalette, tc: &TileCx) -> Tile {
     let (rest, _) = fills(palette, tc.surface, false);
     crate::style::ClipRounded::clip_rounded(tile)
         .bg(rest.hsla())
         .shadow(shadows(palette, tc.surface, tc.shadow))
+}
+
+/// The edge glass has, over what the card shows so far.
+pub(super) fn lit(tile: Tile, tc: &TileCx) -> Tile {
+    if tc.surface == MenuTileSurface::Flat { tile } else { tile.lit_card() }
 }
 
 /// Share decoration, clipping and hover behavior without replacing card controls.
@@ -102,7 +110,7 @@ fn decorated(
     let mut selected;
     let colors = if active {
         selected = palette.clone();
-        selected.surface_container = palette.primary;
+        selected.surface_container = crate::components::glass::filled(palette.primary, palette);
         selected.surface_container_high = palette
             .primary
             .mix(palette.on_primary, crate::kit::alpha::HOVER_FILLED);
@@ -117,7 +125,9 @@ fn decorated(
     let (rest, high) = fills(colors, tc.surface, active);
     let tile = crate::style::ClipRounded::clip_rounded(tile)
         .relative()
-        .shadow(shadows(colors, tc.surface, tc.shadow));
+        .shadow(shadows(colors, tc.surface, tc.shadow))
+        // (A toggle has its light already.)
+        .when(hover == Hover::Decorate && tc.surface != MenuTileSurface::Flat, |el| el.lit_card());
     if !tc.patterns {
         return (
             tile.bg(rest.hsla()).when(hover == Hover::Decorate, |el| el.hover(move |s| s.bg(high.hsla()))),

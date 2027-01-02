@@ -35,6 +35,7 @@
 // 7. Measure release builds before and after. Never give up speed for memory,
 //    never lose an update, and add no other memory allocator.
 
+use crate::components::glass::Lit as _;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
@@ -1195,6 +1196,7 @@ fn filter_segments(m: &Shared, palette: &MandaraPalette) -> AnyElement {
             .font_weight(if all_types { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
             .when(all_types, |el| el.bg(accent.with_alpha(alpha(SEG_ACTIVE, palette)).hsla()).text_color(accent.hsla()))
             .when(!all_types, |el| el.text_color(palette.on_surface_variant.hsla()).hover(move |s| s.bg(hover.hsla())))
+            .lit_button(seg_h)
             .child(icon("grid", SMALL_ICON_PX, if all_types { accent } else { palette.on_surface_variant }))
             .child(t("All types"))
             .on_click(move |_, _, cx| toggle_types(&m, cx))

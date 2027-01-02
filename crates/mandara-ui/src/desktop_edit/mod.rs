@@ -31,6 +31,7 @@
 
 pub mod geom;
 
+use crate::components::glass::Lit as _;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -962,6 +963,7 @@ impl EditView {
                 cx.stop_propagation();
                 start(grab2.clone(), &this.output, Mode::Move, pos(e.position), cx);
             }))
+            .lit_button(CHIP_H)
             .child(icon(it.icon, CHIP_GLYPH, chip_fg))
             .child(div().text_size(px(text::label())).font_weight(FontWeight::MEDIUM).text_color(chip_fg.hsla()).child(it.label.clone()))
             .children(scale_note.map(|s| div().text_size(px(text::label())).text_color(chip_fg.with_alpha(menu_hint_alpha()).hsla()).font_features(crate::fonts::tabular_nums()).child(s)))
@@ -1067,6 +1069,7 @@ impl EditView {
                     .cursor_pointer()
                     .text_size(px(text::body()))
                     .font_weight(FontWeight::SEMIBOLD)
+                    .lit_button(BTN_H)
                     .child(icon("check", BTN_GLYPH, palette.on_primary))
                     .child(t("Done"))
                     .on_click(cx.listener(|_, _, _, cx| cx.defer(exit))),

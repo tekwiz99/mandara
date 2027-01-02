@@ -12,6 +12,7 @@
 
 // AI agents: follow the rules for plugin code in docs/performance.md.
 
+use crate::components::glass::Lit as _;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -208,6 +209,7 @@ fn presets_card(s: &EqualizerSettings, status: &Status, selected: &str, palette:
             .text_size(px(CHIP_TEXT_PX))
             .when(on, |el| el.bg(palette.primary.with_alpha(alpha(TINT_FILL, palette)).hsla()).text_color(accent.hsla()).font_weight(FontWeight::SEMIBOLD))
             .when(!on, |el| el.bg(wash(WASH_SOFT, palette).hsla()).text_color(palette.on_surface.hsla()))
+            .lit_button(CHIP_H)
             .child(p.display())
             .on_click(move |_, _, cx| choose(&key, cx))
     });

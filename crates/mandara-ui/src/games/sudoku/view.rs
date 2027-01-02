@@ -8,6 +8,7 @@
 //! of the keyboard on the desktop. Mouse and touch: tap a cell, then the pad. The board stays left
 //! to right in every language; the rows around it follow the reading order.
 
+use crate::components::glass::Lit as _;
 use std::time::{Duration, Instant};
 
 use gpui::{
@@ -76,6 +77,8 @@ const SAME_ALPHA: f32 = 0.17;
 const PEER_ALPHA: f32 = 0.1;
 const LINE_ALPHA: f32 = 0.1;
 const BOX_LINE_ALPHA: f32 = 0.6;
+/// How much of the lines is left on glass.
+const GLASS_LINES: f32 = 0.5;
 const MUTED_ALPHA: f32 = 0.38;
 const NOTES_ON_ALPHA: f32 = 0.2;
 /// The solved wave: how long it runs, how fast it spreads (cells / s) and
@@ -537,6 +540,7 @@ impl SudokuView {
                 .cursor_pointer()
                 .bg(p.surface_container_high.hsla())
                 .hover(|st| st.opacity(HOVER_OPACITY))
+                .lit_button(s(HEADER_H))
                 .child(icon("plus", s(HEAD_ICON).max(MIN_HEAD_ICON_PX), accent))
                 // A small card keeps its room for the level.
                 .when(u >= 1.0, |el| el.child(t("New")))
@@ -580,6 +584,8 @@ impl SudokuView {
         let set = model.settings;
         let origin = m.selected.unwrap_or(40);
         let base = crate::glass::opaque(p.surface_container_high, p);
+        // (Cells of stained glass show the lines' color under them too.)
+        let clear = if crate::glass::lies_on_glass(p) { GLASS_LINES } else { 1.0 };
         let cell_el = |i: usize| {
             let v = g.values[i];
             let given = g.is_given(i);
@@ -620,7 +626,7 @@ impl SudokuView {
                 .id(("sudoku-cell", i))
                 .size(px(cell))
                 .rounded(px(s(CELL_RADIUS)))
-                .bg(bg.hsla())
+                .bg(crate::glass::stained(bg, p).hsla())
                 .flex()
                 .items_center()
                 .justify_center()
@@ -640,7 +646,7 @@ impl SudokuView {
                     .flex_col()
                     .gap(px(grid.thin))
                     .rounded(px(s(CELL_RADIUS)))
-                    .bg(p.on_surface.with_alpha(LINE_ALPHA).hsla())
+                    .bg(p.on_surface.with_alpha(LINE_ALPHA * clear).hsla())
                     .children((0..3).map(move |r| div().ltr_row().gap(px(grid.thin)).children((0..3).map(move |c| cell_el((band * 3 + r) * 9 + b * 3 + c)))))
             }))
         };
@@ -650,7 +656,7 @@ impl SudokuView {
             .gap(px(grid.thick))
             .p(px(grid.frame))
             .rounded(px(s(BOARD_RADIUS)))
-            .bg(p.on_surface.with_alpha(BOX_LINE_ALPHA).hsla())
+            .bg(p.on_surface.with_alpha(BOX_LINE_ALPHA * clear).hsla())
             .children((0..3).map(boxes))
             .into_any_element()
     }
@@ -672,6 +678,7 @@ impl SudokuView {
                     .h_full()
                     .rounded(px(s(BUTTON_RADIUS)))
                     .bg(if notes_mode { accent.with_alpha(NOTES_ON_ALPHA).hsla() } else { p.surface_container_high.hsla() })
+                    .lit_button(s(PAD_ROW_H))
                     .flex()
                     .flex_col()
                     .items_center()
@@ -755,6 +762,7 @@ impl SudokuView {
                 .bg(if main { accent.hsla() } else { p.surface_container_high.hsla() })
                 .text_color(if main { accent.best_on(p.on_primary, p.on_surface).hsla() } else { p.on_surface.hsla() })
                 .hover(|st| st.opacity(HOVER_OPACITY))
+                .lit_button(s(CHIP_H))
                 .child(difficulty_name(d));
             self.offer(chip, Choice::Level(d), look, cx)
         }));

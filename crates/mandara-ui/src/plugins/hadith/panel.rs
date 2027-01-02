@@ -14,6 +14,7 @@
 
 // AI agents: follow the rules for plugin code in docs/performance.md.
 
+use crate::components::glass::Lit as _;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -1120,6 +1121,7 @@ fn filter_chips(c: &Ctx, have: &[Collection]) -> AnyElement {
             .font_weight(if active { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
             .when(active, |el| el.bg(accent.with_alpha(alpha(super::super::jannah::panel::CHIP_FILL, palette)).hsla()).text_color(accent.hsla()))
             .when(!active, |el| el.bg(wash(WASH_SOFT, palette).hsla()).text_color(palette.on_surface_variant.hsla()))
+            .lit_button(CHIPS_H)
             .when_some(tint, |el, t_| el.child(div().size(px(READ_DOT)).rounded_full().bg(t_.hsla())))
             .child(label)
             .on_click(move |_, _, cx| {

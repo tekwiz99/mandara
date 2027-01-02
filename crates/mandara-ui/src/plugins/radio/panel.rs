@@ -473,6 +473,7 @@ impl View {
             .flex()
             .items_center()
             .justify_center()
+            .lit_button(PLAY_PX)
             .child(icon(if active { "pause" } else { "play" }, PLAY_ICON_PX, palette.on_primary))
             .on_click(|_, _, cx| {
                 super::toggle(cx);
@@ -671,6 +672,7 @@ fn station_row(index: usize, st: Station<'_>, current: Option<&str>, favourite: 
         .cursor_pointer()
         .when(on, |el| el.bg(accent.with_alpha(alpha(super::super::panel_fx::TINT_FILL, palette)).hsla()))
         .when(!on, |el| el.hover(move |st| st.bg(hover.hsla())))
+        .lit_button(ROW_H_PX)
         .child(art::tile(st.id(), st.name(), st.category(), s.art, ROW_ART_PX, crate::style::radius(ROW_ART_RADIUS_PX), palette))
         .child(
             div()
@@ -785,6 +787,7 @@ fn favourites(shared: &Shared, s: &Settings, palette: &MandaraPalette, flash: &F
                         .cursor_pointer()
                         .when(on, |el| el.bg(accent.with_alpha(alpha(super::super::panel_fx::TINT_FILL, palette)).hsla()))
                         .hover(|st| st.bg(wash(WASH_SOFT, palette).hsla()))
+                        .lit_button(TILE_H_PX)
                         .child(art::tile(st.id(), st.name(), st.category(), s.art, TILE_ART_PX, crate::style::radius(TILE_ART_RADIUS_PX), palette))
                         .child(div().max_w(px(TILE_W_PX - tokens::SM)).truncate().text_size(px(text::label())).font_weight(if on { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM }).text_color(if on { accent.hsla() } else { palette.on_surface.hsla() }).child(st.name().to_string()))
                         .on_click(move |_, _, cx| {
@@ -953,6 +956,7 @@ fn found_row(i: usize, f: &directory::Found, current: Option<&str>, palette: &Ma
         .cursor_pointer()
         .when(on, |el| el.bg(accent.with_alpha(alpha(super::super::panel_fx::TINT_FILL, palette)).hsla()))
         .when(!on, |el| el.hover(move |s| s.bg(hover.hsla())))
+        .lit_button(ROW_H_PX)
         .child(art::tile(&dir_id, &f.name, Category::Other, super::ArtStyle::Soft, ROW_ART_PX, crate::style::radius(ROW_ART_RADIUS_PX), palette))
         .child(
             div()
@@ -1138,6 +1142,7 @@ pub(super) fn sidebar(palette: &MandaraPalette, window: &mut Window, cx: &mut Ap
         .flex()
         .items_center()
         .justify_center()
+        .lit_button(SIDE_PLAY_PX)
         .child(icon(if active { "pause" } else { "play" }, SIDE_PLAY_PX * SIDE_PLAY_GLYPH, palette.on_primary))
         .on_click(|_, _, cx| {
             super::toggle(cx);

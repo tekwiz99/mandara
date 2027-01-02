@@ -35,6 +35,7 @@
 // 7. Measure release builds before and after. Never give up speed for memory,
 //    never lose an update, and add no other memory allocator.
 
+use crate::components::glass::Lit as _;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
@@ -44,7 +45,7 @@ use gpui::{
     AnyElement, App, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window, div,
     prelude::FluentBuilder as _, px, size,
 };
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk, tn};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::crashes::{self as svc, Crash, Listing};
@@ -53,7 +54,7 @@ use serde_json::json;
 
 use super::extras::{Flash, toast};
 use super::model_view;
-use super::panel_fx::{header_h, PanelShape, ViewSet, alpha, empty_state, header, pill_button, readable, rim, rows_list};
+use super::panel_fx::{header_h, PanelShape, ViewSet, alpha, empty_state, header, pill_button, readable, rows_list};
 use crate::bidi::Bidi as _;
 use crate::style::DisplayText as _;
 use crate::fonts::{fonts, tabular_nums};
@@ -609,9 +610,7 @@ fn hero(mb: &Model, palette: &MandaraPalette, radius: f32) -> AnyElement {
     let unseen = mb.unseen();
     div()
         .h(px(HERO_H))
-        .rounded(px(radius))
-        .bg(oklab_gradient(HERO_ANGLE_DEG, bg_a, bg_b))
-        .shadow(rim(palette))
+        .ground(HERO_ANGLE_DEG, (bg_a, bg_b), radius, palette)
         .px(px(HERO_PAD_X_PX))
         .row()
         .items_center()

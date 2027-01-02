@@ -17,6 +17,8 @@
 //! `general.keepassxc_ask_at_login` (once per login, when KeePassXC runs
 //! with a locked database). `general.keepassxc_prompt` turns it all off.
 
+use crate::glass::{Bodied as _, ReadOn as _};
+use crate::components::glass::Lit as _;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -596,7 +598,8 @@ impl Render for KeepassDialog {
             window.request_animation_frame();
             return div().id("keepassxc-root").size_full().track_focus(&self.focus).into_any_element();
         }
-        let p = mandara_core::frame_palette(window, cx);
+        let p = crate::glass::surface_palette(window, cx);
+        let behind = crate::glass::behind_whole(&p, window, cx);
         let f = crate::fonts::fonts(cx);
         self.appear.set_config(if self.closing { SpringConfig::critical(CLOSE_STIFFNESS) } else { APPEAR });
         self.appear.set_target(if self.closing { 0.0 } else { 1.0 });
@@ -682,6 +685,7 @@ impl Render for KeepassDialog {
                     .row()
                     .items_center()
                     .gap(px(dim::GAP_M))
+                    .lit_button(dim::ROW_H)
                     .child(icon(state_icon, dim::ROW_ICON, state_color))
                     .child(
                         div()
@@ -787,6 +791,7 @@ impl Render for KeepassDialog {
                 .bg(p.surface_container_high.fade(alpha::SECONDARY).hsla())
                 .hover(|s| s.bg(p.surface_container_high.hsla()))
                 .cursor_pointer()
+                .lit_button(dim::SMALL_BUTTON_H)
                 .child(label)
         };
         // Key file: the remembered one, or "none"; Choose… / clear.
@@ -864,6 +869,7 @@ impl Render for KeepassDialog {
             .map(|el| dialog::confirm(el, &p))
             .opacity(if ready || busy != Busy::Idle { 1.0 } else { alpha::DISABLED })
             .cursor_pointer()
+            .lit_button(dim::BUTTON_H)
             .child(primary_label)
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.submit(cx);
@@ -879,6 +885,7 @@ impl Render for KeepassDialog {
             .text_size(px(dim::BUTTON_TEXT))
             .map(|el| dialog::dismiss(el, &p, |el| el.text_color(p.on_surface.hsla()).bg(p.surface_container_high.fade(alpha::SECONDARY).hsla()).hover(|s| s.bg(p.surface_container_high.hsla()))))
             .cursor_pointer()
+            .lit_button(dim::BUTTON_H)
             .child(t("Cancel"))
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.cancel(cx)));
 
@@ -893,10 +900,9 @@ impl Render for KeepassDialog {
             .opacity(shown)
             .p(px(dim::CARD_PAD))
             .rounded(px(crate::style::radius(dim::CARD_RADIUS)))
-            .bg(p.surface_container.fade(alpha::CARD).hsla())
-            .border_1()
-            .border_color(p.outline.with_alpha(alpha::CARD_RIM).hsla())
-            .shadow(card_shadows)
+            .bodied(behind.as_ref(), crate::style::radius(dim::CARD_RADIUS), p.surface_container.fade(alpha::CARD).hsla())
+            // (Glass has an edge of its own.)
+            .when(behind.is_none(), |el| el.border_1().border_color(p.outline.with_alpha(alpha::CARD_RIM).hsla()).shadow(card_shadows))
             .map(|el| dialog::dialog(el, &p))
             .flex()
             .flex_col()
@@ -921,7 +927,7 @@ impl Render for KeepassDialog {
             .items_center()
             .justify_center()
             .child(card)
-            .into_any_element()
+            .read_on(behind.as_ref())
     }
 }
 

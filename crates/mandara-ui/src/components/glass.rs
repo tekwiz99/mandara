@@ -36,6 +36,33 @@ pub trait Lit: ParentElement + Sized {
     {
         lit_as_styled(self, h)
     }
+
+    /// Lights the edge of a card styled by its caller, in the corners it has.
+    fn lit_card(mut self) -> Self
+    where
+        Self: gpui::Styled,
+    {
+        if !crate::style::glass_controls() {
+            return self;
+        }
+        let corners = corners_of(&mut self, f32::INFINITY);
+        self.child(card_rim(corners))
+    }
+
+    /// The ground of a card in colors of its own, from `from` to `to`, and
+    /// its edge: stained glass on a panel of glass.
+    fn ground(self, angle: f32, (from, to): (Color, Color), radius: f32, palette: &MandaraPalette) -> Self
+    where
+        Self: gpui::Styled,
+    {
+        use crate::style::ClipRounded as _;
+        let el = self.rounded(px(radius)).clip_rounded();
+        if !crate::glass::lies_on_glass(palette) {
+            return el.bg(mandara_core::oklab_gradient(angle, from, to)).shadow(crate::plugins::panel_fx::rim(palette));
+        }
+        let clear = |c: Color| c.with_alpha(c.alpha() * GROUND_ALPHA);
+        el.relative().bg(mandara_core::oklab_gradient(angle, clear(from), clear(to))).child(card_rim(px(radius)))
+    }
 }
 
 impl<E: ParentElement> Lit for E {}
@@ -55,15 +82,38 @@ pub fn lit_as_styled<E: ParentElement + gpui::Styled>(mut el: E, h: f32) -> E {
     {
         el.style().background = Some(gpui::Fill::Color(solid.opacity(FILL_ALPHA / solid.a).into()));
     }
+    let corners = corners_of(&mut el, h);
+    // (A tile changes its corners as it springs.)
+    el.child(if filled { rim(corners).clipped() } else { rim(corners).hovered() })
+}
+
+/// A solid `fill` of something switched on: on glass it lets some through.
+pub fn filled(fill: Color, palette: &MandaraPalette) -> Color {
+    if crate::glass::lies_on_glass(palette) { fill.with_alpha(fill.alpha().min(FILL_ALPHA)) } else { fill }
+}
+
+/// The corners `el`, `h` tall, was given.
+fn corners_of(el: &mut impl gpui::Styled, h: f32) -> Corners<Pixels> {
     let corners = &el.style().corner_radii;
     let corner = |r: Option<gpui::AbsoluteLength>| match r {
         Some(gpui::AbsoluteLength::Pixels(r)) => r.min(px(h / 2.0)),
-        Some(gpui::AbsoluteLength::Rems(_)) => px(h / 2.0),
-        None => px(0.0),
+        Some(gpui::AbsoluteLength::Rems(_)) if h.is_finite() => px(h / 2.0),
+        _ => px(0.0),
     };
-    let corners = Corners { top_left: corner(corners.top_left), top_right: corner(corners.top_right), bottom_right: corner(corners.bottom_right), bottom_left: corner(corners.bottom_left) };
-    el.child(if filled { rim(corners) } else { rim(corners).hovered() })
+    Corners { top_left: corner(corners.top_left), top_right: corner(corners.top_right), bottom_right: corner(corners.bottom_right), bottom_left: corner(corners.bottom_left) }
 }
+
+/// How strongly the edge of a card on a panel of glass is lit: it is part of
+/// that piece, and quieter than what can be pressed.
+const CARD_LIGHT: f32 = 0.6;
+
+/// The lit edge of a card with these corners, or those it was given since.
+pub fn card_rim(corners: impl Into<Corners<Pixels>>) -> Sheet {
+    rim(corners).faint(CARD_LIGHT).clipped()
+}
+
+/// How much of a colored card's ground is its own color on glass.
+const GROUND_ALPHA: f32 = 0.5;
 
 /// The milk of a plate's glass, on dark and light themes.
 const PLATE_MILK: (f32, f32) = (0.14, 0.74);

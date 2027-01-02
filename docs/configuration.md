@@ -1847,7 +1847,9 @@ whose sizes you never changed becomes 36 px high, with its buttons connected.
 
 Mandara can be made of liquid glass. Bars, the dock, panels, the launcher,
 menus, notifications and Studio become clear glass over your wallpaper: their
-rim bends it, splits its colours and catches the light. On them, the mark of a
+rim bends it, splits its colours and catches the light. The cards, tiles,
+chips and buttons on them catch it too, and the dialogs that ask for a password
+or a permission are made of the same glass. The mark of a
 tab or a choice is a drop that flows to the one you pick, and a slider's knob
 lifts off while you drag it and magnifies the track it passes. It is a design
 language you choose at the top of Studio → Themes, and works with every look.

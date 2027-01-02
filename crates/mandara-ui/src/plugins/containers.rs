@@ -945,6 +945,7 @@ fn row_shell(id: ElementId, height: f32, radius: f32, highlighted: bool, armed: 
         .when(armed, |el| el.bg(warn.hsla()))
         .when(highlighted && !armed, |el| el.bg(sel.hsla()))
         .when(!highlighted && !armed, |el| el.hover(move |s| s.bg(hover.hsla())))
+        .lit_button(height)
 }
 
 /// A small round lifecycle button, visible on row hover (or `pinned`).

@@ -23,6 +23,7 @@
 
 // AI agents: follow the rules for plugin code in docs/performance.md.
 
+use crate::components::glass::Lit as _;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -917,10 +918,7 @@ fn hero(h: &HeroText, palette: &MandaraPalette, radius: f32, nf: Option<SharedSt
     div()
         .relative()
         .h(px(hero_h_px()))
-        .rounded(px(radius))
-        .clip_rounded()
-        .bg(oklab_gradient(HERO_ANGLE_DEG, tone(palette.primary, tones[0]), tone(palette.tertiary, tones[1])))
-        .shadow(rim(palette))
+        .ground(HERO_ANGLE_DEG, (tone(palette.primary, tones[0]), tone(palette.tertiary, tones[1])), radius, palette)
         .px(px(HERO_PAD_PX))
         .row()
         .items_center()

@@ -8,6 +8,7 @@
 //! takes a move back, N starts a new game: a digit picks its size, as do the
 //! arrows and Enter.
 
+use crate::components::glass::Lit as _;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Instant;
@@ -406,7 +407,7 @@ impl SlideView {
         let radius = look.px(TILE_RADIUS * DESIGN_SIDE / side);
         let colors = [false, true].map(|placed| {
             let bg = tile_color(placed, look.accent, look.p);
-            (bg.hsla(), tile_text(bg, look.p).hsla())
+            (crate::glass::stained(bg, look.p).hsla(), tile_text(bg, look.p).hsla())
         });
         let tiles = g.cells[..g.len()].iter().enumerate().filter(|(_, t)| **t != 0).filter_map(|(cell, &n)| {
             let d = self.drawn.get(usize::from(n) - 1)?;
@@ -419,6 +420,7 @@ impl SlideView {
                     .size(px(tile))
                     .rounded(radius)
                     .bg(bg)
+                    .lit(radius)
                     .flex()
                     .items_center()
                     .justify_center()

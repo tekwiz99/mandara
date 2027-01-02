@@ -42,6 +42,7 @@ mod material;
 pub(crate) mod ornament;
 mod theme_card;
 
+use crate::components::glass::Lit as _;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -775,6 +776,7 @@ fn profile(palette: &MandaraPalette, tc: &TileCx, window: &mut Window, cx: &mut 
                     mandara_theme::Color::oklcha(0.12, 0.0, 0.0, SHADE.1),
                 )),
         )
+        .map(|el| card_decoration::lit(el, tc))
         .child(
             div()
                 .absolute()
@@ -1552,6 +1554,7 @@ fn render(
                 .when(!on || compact, |el| {
                     el.hover(|s| s.bg(palette.surface_container_high.hsla()))
                 })
+                .lit_button(RAIL_BUTTON)
                 .child(icon(
                     glyph,
                     if compact {
@@ -1625,7 +1628,8 @@ fn render(
         .p(px(tokens::XS))
         .rounded(px(crate::style::card_radius()))
         .bg(palette.surface_container.hsla())
-        .when(compact, |el| el.items_center());
+        .when(compact, |el| el.items_center())
+        .lit_card();
     if plan.lattice > 0.0 {
         // Under the buttons (drawn first, out of the flow).
         let mut glow = glow.borrow_mut();
