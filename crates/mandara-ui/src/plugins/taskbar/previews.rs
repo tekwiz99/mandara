@@ -158,9 +158,11 @@ fn windows_of(about: Option<&About>, slots: &[Slot], list: &[Toplevel]) -> Vec<T
         Some(About { window: Some(id), .. }) => vec![*id],
         Some(About { key, .. }) => slots.iter().find(|s| s.key == *key).map(|s| s.windows.clone()).unwrap_or_default(),
         // By command: the focused app's, else the one used last.
-        None => list
-            .first()
-            .and_then(|last| slots.iter().find(|s| s.focused).or_else(|| slots.iter().find(|s| s.windows.contains(&last.id))))
+        // (The one used last may be on a display this bar leaves out.)
+        None => slots
+            .iter()
+            .find(|s| s.focused)
+            .or_else(|| list.iter().find_map(|w| slots.iter().find(|s| s.windows.contains(&w.id))))
             .map(|s| s.windows.clone())
             .unwrap_or_default(),
     };
@@ -536,6 +538,10 @@ mod tests {
         assert_eq!(ids(Some(&about("firefox", None))), [2]);
         assert!(ids(Some(&about("gimp", None))).is_empty() && ids(Some(&about("gone", None))).is_empty());
         assert_eq!(ids(None), [3, 1], "by command: the focused app");
+        let on = |w: Toplevel, output: &str| Toplevel { outputs: vec![output.into()], ..w };
+        let list = [on(win(3, "foot", true), "DP-2"), on(win(2, "zed", false), "DP-1")];
+        let here = super::super::slots(&[], &list, Some("DP-1"), &[], &[]);
+        assert_eq!(windows_of(None, &here, &list).iter().map(|w| w.id).collect::<Vec<_>>(), [2], "the last one on this display");
     }
 
     #[test]

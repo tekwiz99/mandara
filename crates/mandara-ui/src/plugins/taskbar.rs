@@ -313,6 +313,11 @@ pub fn click(slot: &Slot, windows: &[Toplevel]) -> Click {
     }
 }
 
+/// The windows of `slot` as they are now, the one used last first.
+fn windows_in(slot: &Slot, windows: &[Toplevel]) -> Vec<Toplevel> {
+    windows.iter().filter(|w| slot.windows.contains(&w.id)).cloned().collect()
+}
+
 /// `slot` as the dock's menu knows apps, its windows with their latest titles.
 fn menu_item(slot: &Slot, windows: &[Toplevel], apps: &[DesktopApp], dock: &mandara_config::dock::DockConfig) -> super::dock::model::Item {
     let desktop = crate::windows::desktop_entry_for(&slot.key, apps).cloned();
@@ -321,7 +326,7 @@ fn menu_item(slot: &Slot, windows: &[Toplevel], apps: &[DesktopApp], dock: &mand
         icon_id: slot.icon.clone(),
         name: desktop.as_ref().map_or_else(|| super::window::app_name(&slot.key), |d| d.name.clone()),
         desktop,
-        windows: slot.windows.iter().filter_map(|id| windows.iter().find(|w| w.id == *id)).cloned().collect(),
+        windows: windows_in(slot, windows),
         pinned: dock.is_pinned(&slot.key),
         recent: false,
         kind: super::dock::model::Kind::App,
@@ -804,8 +809,7 @@ pub fn register(r: &mut PluginRegistry) {
                             })
                             .on_mouse_down(MouseButton::Middle, move |_, _, cx| {
                                 cx.stop_propagation();
-                                let list = windows_middle.read(cx).list();
-                                let mine: Vec<Toplevel> = slot_middle.windows.iter().filter_map(|id| list.iter().find(|w| w.id == *id)).cloned().collect();
+                                let mine = windows_in(&slot_middle, windows_middle.read(cx).list());
                                 match super::dock::model::middle_click_closes(middle, &mine) {
                                     Some(id) => crate::windows::close(id, cx),
                                     None => launch(&slot_middle.key, cx),
@@ -909,6 +913,18 @@ mod tests {
         assert!(s[0].running && !s[0].focused && s[0].windows == [2]);
         assert!(!s[1].running);
         assert!(s[2].focused && s[2].windows == [1, 3]);
+    }
+
+    /// An app's windows are kept by age, a middle click closes the one in front.
+    #[test]
+    fn a_middle_click_closes_the_window_used_last() {
+        let windows = [win(9, "zed", true), win(2, "foot", false), win(1, "foot", false)];
+        let s = slots(&[], &windows, None, &[], &[]);
+        let foot = s.iter().find(|s| s.key == "foot").unwrap();
+        assert_eq!(foot.windows, [1, 2]);
+        let closes = |action| super::super::dock::model::middle_click_closes(action, &windows_in(foot, &windows));
+        use mandara_config::dock::DockMiddleClick as M;
+        assert_eq!((closes(M::CloseWindow), closes(M::NewWindow)), (Some(2), None));
     }
 
     #[test]

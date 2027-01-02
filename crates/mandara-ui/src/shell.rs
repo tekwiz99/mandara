@@ -4977,8 +4977,12 @@ impl Render for ShellView {
                         tile_shown: spot.tile,
                     });
                 }
+                // Cut off at its limit, but not across the bar: there a press
+                // counts up to the bar's edges.
+                let held = clamped && clip.is_none();
+                let clip = clip.or_else(|| held.then(|| rearrange::across_by(content, reach, zone_vertical)));
                 root = root.child(rearrange::clipped(content, clip, |el| {
-                    el.when(clamped, |el| el.overflow_hidden())
+                    el.when(clamped && !held, |el| el.overflow_hidden())
                         .when(shown < 1.0, |el| el.opacity(shown))
                         .text_size(px(look.text_px))
                         .font_weight(look.weight)
