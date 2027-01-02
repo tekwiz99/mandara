@@ -254,6 +254,7 @@ pub fn register(r: &mut PluginRegistry) {
                         .wallpaper
                         .show_date
                         .then(|| crate::desktop::date_line(&cfg, cfg.wallpaper.show_weather, cx)),
+                    two_tone: crate::backdrop::two_tone(&cfg),
                     fonts: crate::fonts::fonts(cx),
                     primary: mandara_core::theme_entity(cx)
                         .read(cx)
@@ -261,8 +262,9 @@ pub fn register(r: &mut PluginRegistry) {
                         .0
                         .primary,
                     widgets: crate::backdrop::widgets::WidgetScene {
-                        items: cfg.desktop.widgets.painted().map(|w| w.clone().following(&cfg.datetime)).collect(),
+                        items: cfg.desktop.widgets.painted().map(|w| w.clone().following(&cfg.datetime).in_language(cfg.style.language)).collect(),
                         on_surface: mandara_core::theme_entity(cx).read(cx).target().on_surface,
+                        grounds: cfg.style.language.is_material().then(|| crate::m3::desktop_grounds(mandara_core::theme_entity(cx).read(cx).target())),
                         weather: crate::hub::hub(cx)
                             .read(cx)
                             .weather

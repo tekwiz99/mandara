@@ -3056,6 +3056,19 @@ impl Render for StudioView {
             };
             (self.section.label(), body)
         };
+        // Material heads a page with its icon on a shape.
+        // (A plugin's page that is gone has left for another by now.)
+        let badge = mandara_ui::m3::on().then(|| {
+            use mandara_ui::{components::shapes::Shape, m3};
+            let icon = if !self.query.is_empty() {
+                "search"
+            } else if self.plugin_page.is_some() {
+                Section::Plugins.icon()
+            } else {
+                self.section.icon()
+            };
+            m3::badge(Shape::Cookie, PAGE_BADGE_PX, m3::Tone::primary(&p), icon)
+        });
 
         let subtitle = self
             .query
@@ -3136,6 +3149,13 @@ impl Render for StudioView {
                                     .flex_1()
                                     .min_w(px(DIM_200_PX))
                                     .row()
+                                    .items_center()
+                                    .gap(px(SPACE_16_PX))
+                                    .children(badge)
+                                    .child(div()
+                                    .flex_1()
+                                    .min_w(px(0.0))
+                                    .row()
                                     .flex_col()
                                     .cross_start()
                                     .gap(px(SPACE_4_PX))
@@ -3162,7 +3182,7 @@ impl Render for StudioView {
                                                 .text_color(p.on_surface_variant.hsla())
                                                 .child(mandara_ui::bidi::paragraph(s)),
                                         )
-                                    }),
+                                    })),
                             )
                             .children(folds_toolbar),
                     )
