@@ -1256,7 +1256,9 @@ pub(super) fn finish(c: &mut ShellConfig, def: &LookDef, d: &Voice, seed: u64) {
     let round = def.radius_scale;
     let matter = d.matter;
     let see_through = matches!(matter, Matter::Glass | Matter::Frost);
-    let grain = Grain { tint: dice.pick(&[GrainTint::Neutral, GrainTint::Surface]), ..Grain::with_style(d.grain) };
+    // (Glass is clean.)
+    let style = if d.language == DesignLanguage::LiquidGlass { GrainStyle::None } else { d.grain };
+    let grain = Grain { tint: dice.pick(&[GrainTint::Neutral, GrainTint::Surface]), ..Grain::with_style(style) };
     (c.grain.cards, c.grain.bars, c.grain.launcher, c.grain.panels) = (grain, grain, grain, grain);
 
     // A plain bar's details; a bar style brings its own.
@@ -1322,7 +1324,7 @@ pub(super) fn finish(c: &mut ShellConfig, def: &LookDef, d: &Voice, seed: u64) {
         _ => (0.0, crate::dock::DockBorderColor::Accent, dock.border_opacity),
     };
     dock.shadow = !matches!(matter, Matter::Line | Matter::Ink);
-    dock.grain = Grain { style: d.grain, ..Grain::dock_default() };
+    dock.grain = Grain { style, ..Grain::dock_default() };
     dock.indicator = dice.pick(match matter {
         Matter::Glass => &[DockIndicator::Glow, DockIndicator::Dot][..],
         Matter::Line | Matter::Ink => &[DockIndicator::Bar, DockIndicator::Dot],

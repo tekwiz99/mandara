@@ -207,6 +207,7 @@ pub fn shadows(m: &Material, h: f32, palette: &MandaraPalette) -> Vec<BoxShadow>
 /// `behind` it, it is a pane of glass over that.
 pub fn dress<E: Styled + ParentElement>(el: E, m: &Material, behind: Option<Behind>, h: f32, r: f32, palette: &MandaraPalette, scale_factor: f32, redraw: Option<AnyWindowHandle>, cx: &mut App) -> E {
     let base = m.base(palette);
+    let grain = if behind.is_some() { m.grain.on_glass() } else { m.grain };
     let mut around = shadows(m, h, palette);
     if behind.is_some() {
         // The pane lights its own rim.
@@ -225,7 +226,7 @@ pub fn dress<E: Styled + ParentElement>(el: E, m: &Material, behind: Option<Behi
             liquid_layers(el, m, h, r, palette)
         }
     };
-    let el = match super::grain::overlay_with(&m.grain, Corners::all(px(r)), palette, scale_factor, redraw, cx) {
+    let el = match super::grain::overlay_with(&grain, Corners::all(px(r)), palette, scale_factor, redraw, cx) {
         Some(layer) => el.child(layer),
         None => el,
     };

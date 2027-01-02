@@ -70,6 +70,9 @@ const PANE_LIGHT: f32 = 0.6;
 const HAZE: f32 = 1.5;
 const HAZE_PX: (f32, f32) = (3.0, 22.0);
 const CLEAR_PX: (f32, f32) = (0.0, 2.0);
+/// From here on the frost deepens faster, by so much at its end: fully frosted
+/// glass keeps the light of what is under it, and none of its shapes.
+const DEEP: (f32, f32) = (0.5, 40.0);
 /// How soft a picture's own size looks, in its pixels.
 const SOFT: f32 = 0.65;
 /// How near two drops join, as a share of their height.
@@ -120,9 +123,10 @@ pub(crate) fn pane_style(thickness: f32, merge: f32, band: GlassBand, density: f
 /// The same of another material.
 pub(crate) fn pane_style_of(m: &Material, thickness: f32, merge: f32, band: GlassBand, density: f32) -> PaneStyle {
     let edge = (thickness * PANE_EDGE.0).clamp(0.0, PANE_EDGE.1);
+    let deep = ((m.blur - DEEP.0) / (1.0 - DEEP.0)).max(0.0).powi(2) * DEEP.1;
     // The size whose own softness is as soft as `px`.
-    let level = |range: (f32, f32)| {
-        let soft = (range.0 + (range.1 - range.0) * m.blur) * density / SOFT;
+    let level = |range: (f32, f32), more: f32| {
+        let soft = (range.0 + (range.1 - range.0) * m.blur + more) * density / SOFT;
         soft.max(1.0).log2().min((PANE_LEVELS - 1) as f32)
     };
     PaneStyle {
@@ -134,7 +138,7 @@ pub(crate) fn pane_style_of(m: &Material, thickness: f32, merge: f32, band: Glas
         shade: PANE_SHADE,
         haze: (m.blur * HAZE).min(1.0),
         // (A whole size for the haze: between two it takes twice the samples.)
-        levels: [level(CLEAR_PX), level(HAZE_PX).round()],
+        levels: [level(CLEAR_PX, 0.0), level(HAZE_PX, deep).round()],
         band,
     }
 }
@@ -182,6 +186,15 @@ mod tests {
             assert_eq!((rest.bend, rest.light, rest.magnify), (px(0.0), 0.0, 1.0), "nothing jumps when it lifts");
             assert!(up.bend > px(0.0) && up.magnify > 1.0);
         }
+    }
+
+    #[test]
+    fn frost_deepens_to_its_end_and_the_usual_stays_as_it_was() {
+        let haze = |blur: f32| pane_style_of(&Material { blur, ..Material::DEFAULT }, 400.0, 0.0, GlassBand::CLEAR, 0.67).levels[1];
+        let steps: Vec<f32> = (0..=20).map(|i| haze(i as f32 / 20.0)).collect();
+        assert!(steps.is_sorted(), "{steps:?}");
+        assert_eq!(steps[8], ((3.0 + 19.0 * 0.4) * 0.67 / SOFT).log2().round(), "the default");
+        assert_eq!(steps[20], (PANE_LEVELS - 1) as f32);
     }
 
     #[test]

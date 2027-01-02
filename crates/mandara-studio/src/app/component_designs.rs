@@ -659,7 +659,13 @@ impl StudioView {
         }
         // Grain: one group per surface (a fold each), off until a style is picked.
         let grain = self.rows(registry::settings().iter().filter(|s| registry::grain_settings::GROUPS.contains(&s.group)), cfg, p, cx);
-        let section = section.child(super::grouped::section(super::grouped::header(t("Grain"), Some(t("A fine texture for Studio, cards, bars, the launcher and panels. Each surface has its own; all stay subtle.").into()), Vec::new(), p), grain));
+        let glass = cfg.style.glass_shown();
+        let about = if glass.bars || glass.panels {
+            t("On liquid glass, only grain you have changed shows. The standard one would make it look dirty.")
+        } else {
+            t("A fine texture for Studio, cards, bars, the launcher and panels. Each surface has its own; all stay subtle.")
+        };
+        let section = section.child(super::grouped::section(super::grouped::header(t("Grain"), Some(about.into()), Vec::new(), p), grain));
         let head = super::fold::FoldHead { title: t("Studio design").into(), preview: t("Fine-tune your Studio Look").to_string(), badge: None, trailing: None, segments: false, closed: true };
         section.child(self.fold("Studio design", head, p, cx, |this, cx| this.rows(registry::settings().iter().filter(|s| s.group == registry::studio_settings::GROUP), cfg, p, cx))).into_any_element()
     }

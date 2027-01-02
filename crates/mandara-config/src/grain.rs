@@ -156,6 +156,12 @@ impl Default for Grain {
 }
 
 impl Grain {
+    /// What shows of it on liquid glass: glass is clean, and only a grain
+    /// that isn't a shipped one was asked for.
+    pub fn on_glass(self) -> Self {
+        if self == Self::default() || self == Self::dock_default() { absent() } else { self }
+    }
+
     /// The dock's shipped grain: film, a little stronger, tinted with the surface.
     pub fn dock_default() -> Self {
         Self {
@@ -336,6 +342,17 @@ pub struct SurfaceGrain {
 #[cfg(test)]
 mod surface_tests {
     use super::*;
+
+    #[test]
+    fn glass_shows_only_grain_that_was_asked_for() {
+        assert!(!Grain::default().on_glass().is_on() && !Grain::dock_default().on_glass().is_on());
+        for asked in [Grain::with_style(GrainStyle::Paper), Grain { amount: 0.08, ..Grain::default() }, Grain { scale: 2.0, ..Grain::dock_default() }] {
+            assert_eq!(asked.on_glass(), asked);
+        }
+        // As a config file keeps it.
+        let saved: Grain = toml::from_str(&toml::to_string(&Grain::default()).unwrap()).unwrap();
+        assert!(!saved.on_glass().is_on());
+    }
 
     #[test]
     fn every_surface_starts_with_film_grain_and_reads_its_own_table() {

@@ -1855,7 +1855,7 @@ bend = 0.6        # 0–1: how far glass bends what is under it
 dispersion = 0.3  # 0–1: how far the colours part at its edge
 light = 0.75      # 0–1: light on the edge
 tint = 0.3        # 0–1: how much colour of its own it has
-blur = 0.4        # 0–1: how blurred things are behind it
+blur = 0.4        # 0–1: how blurred things are behind it; at 1 hard lines become a soft glow
 ```
 
 * **Glass shows what Mandara draws**: your wallpaper, and the labels, tracks and
@@ -1886,6 +1886,10 @@ style and strength from `[plugins.settings.taskbar]`). New installs ship
 film grain on the dock, Studio, cards, bars, launcher and panels. The
 taskbar tray stays off unless you turn it on. An existing config keeps
 the grain you already saved.
+
+On [liquid glass](#liquid-glass) the shipped grain stays away, because there it
+would look like dirt. Grain you have changed in any way, such as its style or
+strength, still shows.
 
 ```toml
 [dock.grain]
