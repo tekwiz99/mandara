@@ -1,7 +1,7 @@
 # Maintainer: Ahmad Hamdi <ahmad dot hamdi dot emara at gmail dot com>
 
 pkgname=mandara-shell-bin
-pkgver=0.92.0
+pkgver=0.93.0
 pkgrel=1
 pkgdesc="GPU-accelerated, design-first desktop shell for sixteen Wayland compositors, written in Rust"
 arch=('x86_64' 'aarch64')
@@ -36,7 +36,7 @@ source_aarch64=("$url/releases/download/v$pkgver/mandara-$pkgver-aarch64-linux-g
                 "$url/releases/download/v$pkgver/mandara-agent-$pkgver-aarch64-linux-gnu.tar.zst"
                 "$url/releases/download/v$pkgver/mandara-wallgen-$pkgver-aarch64-linux-gnu.tar.zst"
                 "$url/releases/download/v$pkgver/mandara-boot-look-$pkgver-aarch64-linux-gnu.tar.zst")
-sha256sums_x86_64=('f2e639247c8794e0e1eb146aecc8dbc8663d3038c7c5d18b712c151198153acc' '618838354b46cf5db901283b342ff8c37d2adb5ef1842497841e71f7bd162a26' '3f333f77de66252687f4fa7ff3f4235f3cb7576dc9185be8e6269e9b39f0d910' '100a461c05cec480c481a37476673b6108496a72750cf7ef8888ef9335a43604')
+sha256sums_x86_64=('e330784f089725a266fc8cba189e674b60c107f6939c895c631c4480651dc7ef' 'ae46216b3cb58d5a8ef79da0e29e5030cc8de4532eae00cf7ccb112347fadf4a' '8f6996a215ef3a69e71470768f74ef1a5b74953dc94df9e0650764a1adf76e9c' 'f2a3731b2ee6c09bcdc41365a7990e434a3193fed28a7c9a11cc6994a2399bcf')
 # With `-march=x86-64-v3` or newer in makepkg.conf, or `-march=native` on such
 # a processor, the build made for AVX2 is packaged. A package made for every
 # x86_64 processor (Arch's own default) gets the plain one.
@@ -52,9 +52,9 @@ if [[ $CARCH == x86_64 ]]; then
 fi
 if [[ -n $_tuned ]]; then
   source_x86_64=("${source_x86_64[@]/%.tar.zst/$_tuned.tar.zst}")
-  sha256sums_x86_64=('105c49d057d43ee474d9b4432e6b1959239bfc6148a558ef07ef3f8d02b75919' 'c2fb6028a8845c5e406bf436bd3e7193cdaad51333d75fd680d2f658852cb42a' '9273e3090709647ca723a5dfbfe889f2bea04e731d2df6428fb40eea94b6aab0' 'a55b12bd5e0f120ee826b2decba4daff29e52d608b95cace241f64513d6d846b')
+  sha256sums_x86_64=('7514c4863487026d77186621fb919d3c060158cd8f056f37f49c46f742a97d40' '79627a2c1332eb096503ac6fd16b463d95daadfcea5dd588d94e7914998b8e16' 'f86c66df213d7783b850657286078157d1c624a2f22c7582f17bd6bba39ebca3' '78314d7f850773ab8601fdce42cd0755a84211b317168c72a37e7b313aba85d6')
 fi
-sha256sums_aarch64=('75c644c0546cef6b586b3a62002f1b6e95e43fb3442ccd1c69e517ce13585399' 'f28f8bcc72e3fa00e6a6d53a5882ed8660f8bbcbf43b9561acc8482a8327fe1c' '6437ecf0084167471fd7e2dfa1b9042ee0ae8a412d4ab8ac3c36a9b2cbac5536' '0fe601690ffa5c7ad37d05f9474cfc80f0752fc54e06aa5e112e18d4740b082f')
+sha256sums_aarch64=('e2f9518d4e173f4a7a5587c74d5df28ecc13928d0ee7c60e81c9eec2e61952a2' 'ce059f164650025e4aca70ec4b7c21d8e0a1e208c161509601f6f15283b2768c' 'edc5058fbecdd3accacfc1ea93908d7dc5417adf496868b097902e595b87cf5f' 'b02913544fb623e4c0b65ee824cd09333f6a88893cc5a1459a64cecb780a50c1')
 
 package() {
   cd "mandara-$pkgver-$CARCH-linux-gnu$_tuned"
