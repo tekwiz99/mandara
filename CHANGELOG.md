@@ -6,6 +6,8 @@ About → What's new shows it too.
 
 ## Unreleased
 
+## 0.93.1 — 2027-01-02
+
 Cleaner liquid glass, and really frosted when you ask for it.
 
 ### Improved
