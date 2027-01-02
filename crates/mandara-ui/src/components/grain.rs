@@ -404,8 +404,11 @@ thread_local! {
 
 /// Prepares `slot` for this render of `window`: its tile for `grain` (a
 /// cached one at once, or drawn in the background with a redraw when it
-/// lands), or nothing while grain is off. Cheap when unchanged.
+/// lands), or nothing while grain is off, or a shipped one on a surface of
+/// glass. Cheap when unchanged.
 pub fn prepare(slot: Slot, grain: &Grain, palette: &MandaraPalette, window: &Window, cx: &mut App) {
+    let glass = if slot == Slot::Bars { crate::style::glass_bars() } else { crate::style::glass_panels() };
+    let grain = &if glass { grain.on_glass() } else { *grain };
     let ready = TileKey::new(grain, window.scale_factor(), palette)
         .and_then(|key| tile(key, Some(window.window_handle()), cx))
         .map(|image| (image, grain.amount()));

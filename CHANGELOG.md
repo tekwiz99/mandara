@@ -6,6 +6,23 @@ About → What's new shows it too.
 
 ## Unreleased
 
+Cleaner liquid glass, and really frosted when you ask for it.
+
+### Improved
+
+- **Frosting goes all the way.** The upper half of *Frosting* (Studio → Themes →
+  Liquid glass) gets much softer towards its end. Fully frosted glass keeps the
+  light and the colors of your wallpaper, and hard lines in it no longer show as
+  stripes behind text. Up to the middle it looks as before. Thanks to
+  @Hedayatbakhshi.
+
+### Fixed
+
+- **Liquid glass is clean.** The light grain that new setups have on Studio,
+  cards, bars, panels and the dock no longer lies on glass, where it looked like
+  dirt. A grain you chose or changed yourself still shows. Looks made in Liquid
+  glass come without grain as well. Thanks to @Hedayatbakhshi.
+
 ## 0.93.0 — 2027-01-02
 
 Change your Look, and the desktop rearranges itself: every item flies to its new place.

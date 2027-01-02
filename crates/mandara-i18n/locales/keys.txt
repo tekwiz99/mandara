@@ -6237,6 +6237,7 @@ On battery — the battery timeouts apply
 On for {time}
 On for {time} · started by screen sharing
 On hover and right click
+On liquid glass, only grain you have changed shows. The standard one would make it look dirty.
 On mains power
 On mains power · {profile}
 On mains power — the mains timeouts apply
