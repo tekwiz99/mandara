@@ -6,8 +6,7 @@ About → What's new shows it too.
 
 ## Unreleased
 
-Cleaner liquid glass, really frosted when you ask for it, and a taskbar that
-knows its own display.
+A taskbar that knows its own display, with a menu on every app.
 
 ### New
 
@@ -23,13 +22,20 @@ knows its own display.
 
 ### Improved
 
+- **Taskbar buttons reach the edge of the screen.** They take clicks over the
+  whole depth of the bar, so you can throw the pointer to the edge and click.
+
+## 0.93.1 — 2027-01-02
+
+Cleaner liquid glass, and really frosted when you ask for it.
+
+### Improved
+
 - **Frosting goes all the way.** The upper half of *Frosting* (Studio → Themes →
   Liquid glass) gets much softer towards its end. Fully frosted glass keeps the
   light and the colors of your wallpaper, and hard lines in it no longer show as
   stripes behind text. Up to the middle it looks as before. Thanks to
   @Hedayatbakhshi.
-- **Taskbar buttons reach the edge of the screen.** They take clicks over the
-  whole depth of the bar, so you can throw the pointer to the edge and click.
 
 ### Fixed
 
