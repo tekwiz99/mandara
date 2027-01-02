@@ -776,6 +776,7 @@ fn profile(palette: &MandaraPalette, tc: &TileCx, window: &mut Window, cx: &mut 
                     mandara_theme::Color::oklcha(0.12, 0.0, 0.0, SHADE.1),
                 )),
         )
+        .map(|el| card_decoration::lit(el, tc))
         .child(
             div()
                 .absolute()

@@ -59,12 +59,17 @@ fn shadows(
 }
 
 /// Profile content keeps its photograph, with the same configurable card frame.
+/// [`lit`] adds the edge over the photograph.
 pub(super) fn plain(tile: Tile, palette: &MandaraPalette, tc: &TileCx) -> Tile {
     let (rest, _) = fills(palette, tc.surface, false);
     crate::style::ClipRounded::clip_rounded(tile)
         .bg(rest.hsla())
         .shadow(shadows(palette, tc.surface, tc.shadow))
-        .when(tc.surface != MenuTileSurface::Flat, |el| el.lit_card())
+}
+
+/// The edge glass has, over what the card shows so far.
+pub(super) fn lit(tile: Tile, tc: &TileCx) -> Tile {
+    if tc.surface == MenuTileSurface::Flat { tile } else { tile.lit_card() }
 }
 
 /// Share decoration, clipping and hover behavior without replacing card controls.

@@ -184,12 +184,16 @@ pub fn note(w: &NoteWidget, notes: &[NoteItem], l: &Lingo, k: f32, m: &mut dyn M
     let content = title_h + px(TITLE_GAP) + count(w.lines, ranges::ROWS) as f32 * line_h;
     let height = pad * 2.0 + content;
     let mut heads = wrap(&title, &hs, inner, NOTE_TITLE_LINES + 1, m);
-    if heads.len() > NOTE_TITLE_LINES {
-        heads.clear();
-    }
-    let head_h = if heads.is_empty() { 0.0 } else { heads.len() as f32 * title_h + px(TITLE_GAP) };
     // (A hair more, so rounding never costs a row.)
-    let rows = ((content - head_h) / line_h + ROW_SLACK).max(0.0) as usize;
+    let rows_under = |head_h: f32| ((content - head_h) / line_h + ROW_SLACK).max(0.0) as usize;
+    let head_h = heads.len() as f32 * title_h + px(TITLE_GAP);
+    // (Nor does a title hide that there is a text.)
+    let (head_h, rows) = if heads.len() > NOTE_TITLE_LINES || rows_under(head_h) == 0 && !body.trim().is_empty() {
+        heads.clear();
+        (0.0, rows_under(0.0))
+    } else {
+        (head_h, rows_under(head_h))
+    };
     let text = if heads.is_empty() { format!("{title}\n{body}") } else { body.clone() };
     let body_lines = wrap(&text, &bs, inner, rows, m);
     let mut marks = Vec::new();
@@ -573,6 +577,9 @@ mod tests {
         // says that there is more.
         let c = note(&NoteWidget { width: 160.0, lines: 2, ..Default::default() }, &of(one, ""), &lingo(), 1.0, &mut Fixed);
         assert!(texts(&c).last().unwrap().ends_with('…'));
+        // So does one whose title would take every row.
+        let c = note(&NoteWidget { width: 160.0, lines: 1, ..Default::default() }, &of("abcdefghijkl", "and a text under it"), &lingo(), 1.0, &mut Fixed);
+        assert!(texts(&c).last().unwrap().ends_with('…'), "{:?}", texts(&c));
     }
 
     #[test]

@@ -612,7 +612,7 @@ fn cut_trim(c: char) -> bool {
 
 /// `line`, ending in `…` within `width`: after its last whole word that
 /// leaves room (never inside a word); a single word too wide for that is
-/// cut between graphemes ([`fit`]).
+/// cut between graphemes ([`cut`]).
 pub fn ellipsize(line: &str, st: &TextStyle, width: f32, m: &mut dyn Measure) -> String {
     let mut ends: Vec<usize> = line.char_indices().filter(|(_, c)| *c == ' ').map(|(i, _)| i).collect();
     ends.push(line.len());
@@ -626,8 +626,8 @@ pub fn ellipsize(line: &str, st: &TextStyle, width: f32, m: &mut dyn Measure) ->
             return cand;
         }
     }
-    let cut = fit(line, st, width, m);
-    if cut.ends_with(ELLIPSIS) { cut } else { format!("{}{ELLIPSIS}", cut.trim_end_matches(cut_trim)) }
+    let cut = cut(line, st, width, m);
+    format!("{}{ELLIPSIS}", cut.trim_end_matches(cut_trim))
 }
 
 /// Whether `text` reads right to left: its first letter is Arabic,
@@ -639,10 +639,12 @@ pub fn reads_rtl(text: &str) -> Option<bool> {
 /// `text` cut (with `…`) to fit `width`, between graphemes: a letter never
 /// loses its marks.
 pub fn fit(text: &str, st: &TextStyle, width: f32, m: &mut dyn Measure) -> String {
+    if m.measure(text, st).0 <= width { text.to_string() } else { format!("{}{ELLIPSIS}", cut(text, st, width, m)) }
+}
+
+/// The start of `text` that leaves room for `…` within `width`.
+fn cut<'a>(text: &'a str, st: &TextStyle, width: f32, m: &mut dyn Measure) -> &'a str {
     use unicode_segmentation::UnicodeSegmentation as _;
-    if m.measure(text, st).0 <= width {
-        return text.to_string();
-    }
     let ends: Vec<usize> = text.grapheme_indices(true).map(|(i, g)| i + g.len()).collect();
     let (mut lo, mut hi) = (0, ends.len());
     let head = |n: usize| if n == 0 { "" } else { &text[..ends[n - 1]] };
@@ -651,7 +653,7 @@ pub fn fit(text: &str, st: &TextStyle, width: f32, m: &mut dyn Measure) -> Strin
         let cand = format!("{}{ELLIPSIS}", head(mid));
         if m.measure(&cand, st).0 <= width { lo = mid } else { hi = mid - 1 }
     }
-    format!("{}{ELLIPSIS}", head(lo).trim_end())
+    head(lo).trim_end()
 }
 
 /// Upper-cases Latin text (scripts without case are unchanged).
@@ -1855,6 +1857,8 @@ pub(crate) mod tests {
         // the whole word "four" goes, never a part of it.
         assert_eq!(lines, ["one two", "three…"]);
         assert_eq!(wrap("one two", &unit(), 10.0, 2, &mut Fixed), ["one two"]);
+        // A full line of one word makes room for the `…`.
+        assert_eq!(wrap("abcdefghijkl", &unit(), 10.0, 1, &mut Fixed), ["abcdefghi…"]);
         // More after an empty line is told too.
         assert_eq!(wrap("one\ntwo\n\nthree", &unit(), 10.0, 2, &mut Fixed), ["one", "two…"]);
         // A word wider than the line goes on over the next one, and text
