@@ -827,6 +827,7 @@ App ids left out of screen time
 App ids whose copies are skipped while they have focus
 App installer
 App installer jobs with their phase and progress
+App menu
 App name
 App name or pattern, then Enter
 App names
@@ -1791,6 +1792,7 @@ Close the screenshot tool · Esc
 Close the shortcuts cheatsheet
 Close this shelf?
 Close window
+Close windows
 Closed popups stay in the notification center
 Closing a popup keeps it
 Closing the lid, the session menu or systemctl suspend lock the screen first; the computer waits until the lock is up
@@ -6232,11 +6234,12 @@ On Providence
 On Wikimedia Commons
 On a click
 On a running app: open another window, or close the one in front
+On an app: its menu, or pictures of its windows
 On battery
 On battery — the battery timeouts apply
 On for {time}
 On for {time} · started by screen sharing
-On hover and right click
+On hover
 On liquid glass, only grain you have changed shows. The standard one would make it look dirty.
 On mains power
 On mains power · {profile}
@@ -7701,6 +7704,7 @@ Run “mandara setup --compositor pinnacle” for the line that starts Mandara w
 Run “mandara setup --compositor zoolander” for the line that starts Mandara with Zoolander
 Running
 Running apps
+Running apps count only windows on the bar's own display
 Running apps count only windows on the dock's own display
 Running hooks
 Running hot — performance is limited
@@ -10917,6 +10921,7 @@ Window inset
 Window look
 Window opacity
 Window previews
+Window previews open on a right click
 Window rules
 Window rules, layouts and looks for your compositor, written to Mandara's own drop-in, and a doctor for its config
 Window rules, layouts and your compositor's settings

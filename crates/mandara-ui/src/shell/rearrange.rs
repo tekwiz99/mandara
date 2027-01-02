@@ -329,6 +329,12 @@ pub(super) fn clipped(b: Bounds<Pixels>, clip: Option<Bounds<Pixels>>, content: 
     }
 }
 
+/// `b` with `reach` px more on either side across its bar.
+pub(super) fn across_by(b: Bounds<Pixels>, reach: f32, vertical: bool) -> Bounds<Pixels> {
+    let (x, y) = if vertical { (px(reach), px(0.0)) } else { (px(0.0), px(reach)) };
+    Bounds { origin: point(b.origin.x - x, b.origin.y - y), size: size(b.size.width + x * 2.0, b.size.height + y * 2.0) }
+}
+
 /// A bar's key: its id, which it keeps on every edge.
 pub(super) fn key_of(id: &str) -> u32 {
     let mut h = DefaultHasher::new();

@@ -1286,9 +1286,21 @@ tray's [grain](#surface-grain)), `indicator` (`line`, `dot`, `dots`,
 `group_windows` (on: one button per app; off: one per window, named after
 its title), `window_count`, `urgent` (apps asking for attention turn coral,
 on by default), `icon_size` (14–24 px) and `spacing` (0–12 px).
+With several displays, `isolate_displays = true` lets each bar show only the
+windows on its own display; pinned apps stay on all of them, and the dock has
+the same switch. The buttons take clicks over the bar's whole depth, so on a
+bar at the edge of the screen you can throw the pointer there and click. In a
+bar on a side edge they stand in a column, without names.
+A right click on an app opens its menu, the one of the dock: its windows, the
+app's own actions, keeping it in the dock, and closing it. On a button that
+stands for only some of an app's windows the menu closes only those. `middle_click`
+opens another window (`new-window`, the default) or closes the app's front
+window (`close-window`).
 `previews` shows pictures of an app's windows in the item's panel, to switch
-to one or close it: `off` (the default), `click` (on a right click) or
-`hover` (when the pointer rests on the app, and on a right click). Up to
+to one or close it: `off` (the default), `click` (on a right click, in place
+of the menu) or `hover` (when the pointer rests on the app). With `hover`,
+`right_click = "previews"` opens them on a right click too, and they stay
+open; `menu` is the default. Up to
 `preview_count` (1–8, 4 by default) stand side by side, each
 `preview_width` wide (160–320 px); an app with more windows gets a compact
 list, or with `preview_scroll = "horizontal"` a row that scrolls sideways.

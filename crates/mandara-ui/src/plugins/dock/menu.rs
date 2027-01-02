@@ -22,6 +22,7 @@ use std::time::{Duration, Instant};
 
 use gpui::layer_shell::KeyboardInteractivity;
 use gpui::{App, AppContext as _, Context, FocusHandle, FontWeight, Global, InteractiveElement, IntoElement, KeyDownEvent, MouseDownEvent, ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, Window, WindowHandle, div, prelude::FluentBuilder as _, px};
+use mandara_config::BarPosition;
 use mandara_config::workflow::{DockAutoHide, DockPosition};
 use mandara_core::{SpringConfig, ToGpui};
 use mandara_i18n::{t, tf};
@@ -101,6 +102,8 @@ pub enum MenuAction {
     ShowAll,
     Hide,
     Quit,
+    /// Close the windows the menu is about, of an app that has others.
+    CloseWindows,
     ForceQuit,
     RemoveFromDock,
     // Stacks / trash / minimized / dock space.
@@ -164,6 +167,9 @@ pub struct Facts {
     /// Alt held while opening: offer Force Quit right away.
     pub force: bool,
     pub trash_items: usize,
+    /// The item holds only some of the app's windows (a taskbar button for
+    /// one window, or for one display).
+    pub part: bool,
 }
 
 /// The rows of `item`'s menu on `page` (`false` = main, `true` = Options).
@@ -243,7 +249,9 @@ pub fn rows(item: &Item, options: bool, facts: &Facts) -> Vec<Row> {
         let mut hide = row(t("Hide"), "eye-off", MenuAction::Hide);
         if !facts.can_minimize { hide.unavailable = Some(t("Not supported by this compositor")); }
         out.push(hide);
-        out.push(if facts.quit_pending || facts.force { row(t("Force Quit"), "close", MenuAction::ForceQuit).danger() } else { row(t("Quit"), "close", MenuAction::Quit) });
+        out.push(if facts.part && !facts.force {
+            row(if item.windows.len() > 1 { t("Close windows") } else { t("Close window") }, "close", MenuAction::CloseWindows)
+        } else if facts.quit_pending || facts.force { row(t("Force Quit"), "close", MenuAction::ForceQuit).danger() } else { row(t("Quit"), "close", MenuAction::Quit) });
     } else if item.pinned {
         out.push(row(t("Remove from Dock"), "pin-off", MenuAction::RemoveFromDock).sep());
     } else if item.recent {
@@ -385,7 +393,8 @@ pub struct DockMenu {
     item: Item,
     monitor: String,
     anchor: (f32, f32, f32, f32),
-    position: DockPosition,
+    /// The edge of the output it opens from.
+    edge: BarPosition,
     facts: Facts,
     options: bool,
     focus: FocusHandle,
@@ -475,6 +484,11 @@ impl DockMenu {
             MenuAction::Hide => {
                 for w in &item.windows {
                     windows.read(cx).send(ToplevelCommand::SetMinimized(w.id, true));
+                }
+            }
+            MenuAction::CloseWindows => {
+                for w in &item.windows {
+                    crate::windows::close(w.id, cx);
                 }
             }
             MenuAction::Quit => {
@@ -585,10 +599,11 @@ impl Render for DockMenu {
         // An app with many windows: what doesn't fit scrolls.
         let h = h.min(sh - MENU_GAP * 2.0);
         let (ax, ay, aw, ah) = self.anchor;
-        let (x, y) = match self.position {
-            DockPosition::Bottom => (ax + aw / 2.0 - menu_w() / 2.0, ay - MENU_GAP - h),
-            DockPosition::Left => (ax + aw + MENU_GAP, ay + ah / 2.0 - h / 2.0),
-            DockPosition::Right => (ax - MENU_GAP - menu_w(), ay + ah / 2.0 - h / 2.0),
+        let (x, y) = match self.edge {
+            BarPosition::Top => (ax + aw / 2.0 - menu_w() / 2.0, ay + ah + MENU_GAP),
+            BarPosition::Bottom => (ax + aw / 2.0 - menu_w() / 2.0, ay - MENU_GAP - h),
+            BarPosition::Left => (ax + aw + MENU_GAP, ay + ah / 2.0 - h / 2.0),
+            BarPosition::Right => (ax - MENU_GAP - menu_w(), ay + ah / 2.0 - h / 2.0),
         };
         let (x, y) = (x.clamp(MENU_GAP, (sw - menu_w() - MENU_GAP).max(MENU_GAP)), y.clamp(MENU_GAP, (sh - h - MENU_GAP).max(MENU_GAP)));
         let p = self.sheet.step(false, window, cx).clamp(0.0, 1.0);
@@ -677,8 +692,25 @@ impl Global for Menu {}
 
 /// Opens `item`'s menu (or the dock menu when `space`) over `anchor` in
 /// output coordinates.
-pub fn open(mut item: Item, space: bool, force: bool, monitor: String, anchor: (f32, f32, f32, f32), cx: &mut App) {
-    let cfg = config(cx).read(cx).get().dock.clone();
+pub fn open(item: Item, space: bool, force: bool, monitor: String, anchor: (f32, f32, f32, f32), cx: &mut App) {
+    let edge = match config(cx).read(cx).get().dock.position {
+        DockPosition::Bottom => BarPosition::Bottom,
+        DockPosition::Left => BarPosition::Left,
+        DockPosition::Right => BarPosition::Right,
+    };
+    let on = monitor.clone();
+    if let Some(menu) = show(item, space, Facts { force, ..Default::default() }, monitor, anchor, edge, cx) {
+        super::popover_opened(&on, menu.into(), cx);
+    }
+}
+
+/// The same menu for an app's button in a bar at `edge`; `part`: the app has
+/// windows the button doesn't stand for.
+pub(crate) fn open_from_bar(item: Item, part: bool, force: bool, monitor: String, anchor: (f32, f32, f32, f32), edge: BarPosition, cx: &mut App) {
+    show(item, false, Facts { force, part, ..Default::default() }, monitor, anchor, edge, cx);
+}
+
+fn show(mut item: Item, space: bool, facts: Facts, monitor: String, anchor: (f32, f32, f32, f32), edge: BarPosition, cx: &mut App) -> Option<WindowHandle<DockMenu>> {
     if let Some(h) = cx.try_global::<Menu>().and_then(|m| m.0) {
         let _ = h.update(cx, |_, window, _| window.remove_window());
         super::popover_closed(h.into(), cx);
@@ -699,24 +731,26 @@ pub fn open(mut item: Item, space: bool, force: bool, monitor: String, anchor: (
         open_at_login: desktop_id.as_deref().is_some_and(open_at_login),
         installed_by_mandara: desktop_id.as_deref().is_some_and(|id| super::install::installed_by_mandara(id, cx)),
         quit_pending: quit_pending(&item.key, cx) && item.running(),
-        force,
         trash_items: if item.kind == Kind::Trash { super::stacks::trash_count(cx) } else { 0 },
+        ..facts
     };
     let options = sheet::popover_options(&monitor, KeyboardInteractivity::OnDemand, cx);
-    let on = monitor.clone();
     let handle = cx.open_window(options, move |window, cx| {
         cx.new(|cx| {
             let focus = cx.focus_handle();
             focus.focus(window, cx);
-            DockMenu { item, monitor, anchor, position: cfg.position, facts, options: false, focus, sheet: Sheet::new(OPEN_SPRING), space, confirming: false }
+            DockMenu { item, monitor, anchor, edge, facts, options: false, focus, sheet: Sheet::new(OPEN_SPRING), space, confirming: false }
         })
     });
     match handle {
         Ok(h) => {
             cx.set_global(Menu(Some(h)));
-            super::popover_opened(&on, h.into(), cx);
+            Some(h)
         }
-        Err(err) => tracing::warn!("dock menu: {err:#}"),
+        Err(err) => {
+            tracing::warn!("dock menu: {err:#}");
+            None
+        }
     }
 }
 
@@ -771,6 +805,16 @@ mod tests {
             assert_eq!(hide.unavailable.is_none(), can_minimize);
             assert_eq!(row_height(hide), if can_minimize { menu_row_h() } else { unavailable_row_h() });
         }
+    }
+
+    #[test]
+    fn a_button_for_some_of_an_apps_windows_closes_only_those() {
+        let last = |windows: usize, facts: Facts| rows(&item(false, windows), false, &facts).pop().unwrap();
+        let part = Facts { part: true, quit_pending: true, ..Default::default() };
+        let (one, two) = (last(1, part.clone()), last(2, part.clone()));
+        assert!(one.action == MenuAction::CloseWindows && two.action == MenuAction::CloseWindows, "never Force Quit for a window that stays open");
+        assert_ne!(one.label, two.label);
+        assert_eq!(last(1, Facts { force: true, ..part }).action, MenuAction::ForceQuit, "asked for with Alt");
     }
 
     #[test]

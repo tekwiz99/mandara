@@ -6,6 +6,25 @@ About → What's new shows it too.
 
 ## Unreleased
 
+A taskbar that knows its own display, with a menu on every app.
+
+### New
+
+- **A taskbar for each display.** With several displays, *Only this display's
+  windows* (Studio → Plugins → Taskbar) lets every bar list just the windows on
+  its own. Pinned apps stay on all of them. Thanks to @Tukki2D.
+- **The taskbar in a bar on a side edge.** Its apps stand in a column there. Before,
+  such a bar left the taskbar out.
+- **A menu on the taskbar's apps.** Right-click one for its windows, the app's own
+  actions, keeping it in the dock and closing it. Prefer pictures of its windows
+  there? Set *Right click* to *Window previews*. And *Middle click* can close the
+  window in front instead of opening a new one.
+
+### Improved
+
+- **Taskbar buttons reach the edge of the screen.** They take clicks over the
+  whole depth of the bar, so you can throw the pointer to the edge and click.
+
 ## 0.93.1 — 2027-01-02
 
 Cleaner liquid glass, and really frosted when you ask for it.
