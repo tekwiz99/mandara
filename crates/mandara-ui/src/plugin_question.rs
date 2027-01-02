@@ -8,6 +8,8 @@
 //! mean no; "Allow" takes clicks only after a moment, so a click meant for
 //! something else can't land on it.
 
+use crate::glass::{Bodied as _, ReadOn as _};
+use crate::components::glass::Lit as _;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
@@ -214,6 +216,7 @@ impl QuestionCard {
             .bg(p.surface_container_high.hsla())
             .opacity(if ready { 1.0 } else { DISABLED_ALPHA })
             .when(ready, |b| b.cursor_pointer().hover(|s| s.opacity(HOVER_ALPHA)))
+            .lit_button(BUTTON_H_PX)
             .child(tr(label))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.answer(yes, cx)))
     }
@@ -235,7 +238,8 @@ impl Render for QuestionCard {
             })
             .detach();
         }
-        let p = mandara_core::frame_palette(window, cx);
+        let p = crate::glass::surface_palette(window, cx);
+        let behind = crate::glass::behind_whole(&p, window, cx);
         let f = crate::fonts::fonts(cx);
         self.appear.set_config(if self.closing { SpringConfig::critical(DISAPPEAR_STIFFNESS) } else { APPEAR });
         self.appear.set_target(if self.closing { 0.0 } else { 1.0 });
@@ -286,10 +290,9 @@ impl Render for QuestionCard {
             .opacity(shown)
             .p(px(CARD_PAD_PX))
             .rounded(px(crate::style::radius(CARD_RADIUS_PX)))
-            .bg(p.surface_container.hsla())
-            .border_1()
-            .border_color(p.outline.with_alpha(OUTLINE_ALPHA).hsla())
-            .shadow(shadows)
+            .bodied(behind.as_ref(), crate::style::radius(CARD_RADIUS_PX), p.surface_container.hsla())
+            // (Glass has an edge of its own.)
+            .when(behind.is_none(), |el| el.border_1().border_color(p.outline.with_alpha(OUTLINE_ALPHA).hsla()).shadow(shadows))
             .flex()
             .flex_col()
             .gap(px(CARD_GAP_PX))
@@ -317,7 +320,7 @@ impl Render for QuestionCard {
             .items_center()
             .justify_center()
             .child(card)
-            .into_any_element()
+            .read_on(behind.as_ref())
     }
 }
 

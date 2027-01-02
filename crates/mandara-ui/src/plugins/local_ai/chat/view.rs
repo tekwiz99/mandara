@@ -2,6 +2,7 @@
 
 // AI agents: follow the rules for plugin code in docs/performance.md.
 
+use crate::components::glass::Lit as _;
 use super::{Shared, State, WIDTH, clear, following_tail, load_catalog, model, notify, submit};
 use crate::components::notice::{Level, notice};
 use crate::bidi::Bidi as _;
@@ -97,6 +98,7 @@ fn action(
                 .hover(move |style| style.bg(hover.hsla()))
         })
         .when(!enabled, |el| el.opacity(DISABLED_OPACITY))
+        .lit_button(CONTROL_H)
         .child(icon(glyph, CONTROL_ICON, foreground))
         .child(div().min_w_0().truncate().child(label.into()))
         .focusable()
@@ -211,6 +213,7 @@ fn model_picker(
                 .gap(px(tokens::SM))
                 .cursor_pointer()
                 .hover(move |style| style.bg(hover.hsla()))
+                .lit_button(CONTROL_H)
                 .child(
                     div()
                         .flex_none()

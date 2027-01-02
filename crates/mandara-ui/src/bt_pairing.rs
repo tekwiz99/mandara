@@ -7,6 +7,8 @@
 //! `mandara msg bluetooth pairing-demo <kind>` previews the dialog with a
 //! fake device (answers go nowhere).
 
+use crate::glass::{Bodied as _, ReadOn as _};
+use crate::components::glass::Lit as _;
 use std::collections::VecDeque;
 use std::time::Instant;
 
@@ -333,7 +335,8 @@ impl Render for PairingDialog {
             window.request_animation_frame();
             return div().id("bt-pair-root").size_full().track_focus(&self.focus).into_any_element();
         }
-        let p = mandara_core::frame_palette(window, cx);
+        let p = crate::glass::surface_palette(window, cx);
+        let behind = crate::glass::behind_whole(&p, window, cx);
         let f = crate::fonts::fonts(cx);
         self.appear.set_config(if self.closing { SpringConfig::critical(DISAPPEAR_STIFFNESS) } else { APPEAR });
         self.appear.set_target(if self.closing { 0.0 } else { 1.0 });
@@ -437,6 +440,7 @@ impl Render for PairingDialog {
             .map(|el| dialog::confirm(el, &p))
             .opacity(if ready { 1.0 } else { DISABLED_ALPHA })
             .cursor_pointer()
+            .lit_button(BUTTON_H_PX)
             .child(accept)
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.answer(true, cx)));
         let secondary = div()
@@ -449,6 +453,7 @@ impl Render for PairingDialog {
             .text_size(px(BODY_PX))
             .map(|el| dialog::dismiss(el, &p, |el| el.bg(p.surface_container_high.hsla()).hover(|s| s.opacity(HINT_ALPHA))))
             .cursor_pointer()
+            .lit_button(BUTTON_H_PX)
             .child(reject)
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.answer(false, cx)));
         let mut card_shadows = mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow);
@@ -462,10 +467,9 @@ impl Render for PairingDialog {
             .opacity(shown)
             .p(px(CARD_PAD_PX))
             .rounded(px(crate::style::radius(CARD_RADIUS_PX)))
-            .bg(p.surface_container.fade(CARD_ALPHA).hsla())
-            .border_1()
-            .border_color(p.outline.with_alpha(OUTLINE_ALPHA).hsla())
-            .shadow(card_shadows)
+            .bodied(behind.as_ref(), crate::style::radius(CARD_RADIUS_PX), p.surface_container.fade(CARD_ALPHA).hsla())
+            // (Glass has an edge of its own.)
+            .when(behind.is_none(), |el| el.border_1().border_color(p.outline.with_alpha(OUTLINE_ALPHA).hsla()).shadow(card_shadows))
             .map(|el| dialog::dialog(el, &p))
             .flex()
             .flex_col()
@@ -487,7 +491,7 @@ impl Render for PairingDialog {
             .items_center()
             .justify_center()
             .child(card)
-            .into_any_element()
+            .read_on(behind.as_ref())
     }
 }
 

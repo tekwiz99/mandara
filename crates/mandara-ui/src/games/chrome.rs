@@ -2,6 +2,7 @@
 //! sidebar card or desktop widget) with its size, keyboard focus and clock
 //! ticks, and the small controls around a board.
 
+use crate::components::glass::Lit as _;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -124,6 +125,7 @@ impl Look<'_> {
             .px(self.px(BOX_PAD_X))
             .rounded(self.px(BOX_RADIUS))
             .bg(self.p.surface_container_high.hsla())
+            .lit_card()
             .flex()
             .flex_col()
             .items_center()
@@ -143,6 +145,7 @@ impl Look<'_> {
             .items_center()
             .justify_center()
             .bg(self.p.surface_container_high.hsla())
+            .lit_button(self.s(BUTTON))
             .when(enabled, |el| el.cursor_pointer().hover(|st| st.opacity(HOVER_OPACITY)).on_click(act))
             .when(!enabled, |el| el.opacity(OFF_OPACITY))
             .child(icon(glyph, self.s(BUTTON) * crate::kit::metrics::icon_button_glyph(), self.p.on_surface_variant))
@@ -199,6 +202,7 @@ impl Look<'_> {
             .text_color(if main { self.on_accent().hsla() } else { self.p.on_surface.hsla() })
             .hover(|st| st.opacity(HOVER_OPACITY))
             .whitespace_nowrap()
+            .lit_button(self.s(CHIP_H))
             .child(words(text))
     }
 

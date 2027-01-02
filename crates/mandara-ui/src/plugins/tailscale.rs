@@ -388,6 +388,7 @@ fn problem_note(p: &Problem, palette: &MandaraPalette, cx: &App) -> AnyElement {
                 .cursor_pointer()
                 .font_family(fonts(cx).mono)
                 .text_size(px(text::label()))
+                .lit_button(HINT_H_PX)
                 .child(ts::OPERATOR_HINT)
                 .child(icon("copy", COPY_ICON_PX, palette.on_surface_variant))
                 .on_click(|_, _, cx| copy(ts::OPERATOR_HINT, cx)),

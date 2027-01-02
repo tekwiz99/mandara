@@ -12,6 +12,7 @@
 
 // AI agents: follow the rules for plugin code in docs/performance.md.
 
+use crate::components::glass::Lit as _;
 use std::cell::{Cell, RefCell};
 use std::ops::Range;
 use std::rc::Rc;
@@ -29,7 +30,8 @@ use mandara_theme::MandaraPalette;
 
 use super::super::extras::{Segment, caption, segmented};
 use super::super::panel_fx::{alpha, elevation, glow, pill_button, wash};
-use super::panel::{ACTION_BTN, CHIP_FILL, Ctx, GAP, INNER_W, NAV_BTN, Ui, dawn, hero_bg, kicker, lattice, refresh};
+use super::panel::{ACTION_BTN, CHIP_FILL, Ctx, GAP, INNER_W, NAV_BTN, Ui, dawn, kicker, lattice, refresh, share_ground};
+use super::super::jannah::panel::HERO_ANGLE_DEG;
 use super::{ARABIC_LINE_EM, Book, GLOW_MOVE, Shared, arabic_ui, ayah_mark, book, changed, copy_text, digits, gold, link, open_link, play, play_from, read_at, set_study, surah_title, toggle_bookmark};
 use crate::bidi::{Bidi as _, ParagraphLayout};
 use crate::fonts::tabular_nums;
@@ -496,10 +498,8 @@ fn banner(rc: &RowCx) -> AnyElement {
             div()
                 .relative()
                 .w_full()
-                .rounded(px(rc.radius))
+                .ground(HERO_ANGLE_DEG, share_ground(palette), rc.radius, palette)
                 .overflow_hidden()
-                .bg(hero_bg(palette))
-                .shadow(super::super::panel_fx::rim(palette))
                 .child(lattice(width, palette))
                 .child(dawn(width, BANNER_PAD + BANNER_NAME_PX * 0.9, palette))
                 .child(

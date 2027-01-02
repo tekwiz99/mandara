@@ -169,6 +169,7 @@ fn option(id: impl Into<gpui::ElementId>, lang: Lang, label_native: String, labe
         .when(material, |el| el.text_color(tone.fg.hsla()))
         .when(selected && !material, |el| el.border_1().border_color(palette.primary.with_alpha(OUTLINE_ALPHA).hsla()))
         .hover(move |s| s.bg(hover.hsla()))
+        .lit_button(OPTION_H_PX)
         .child(
             div()
                 .size(px(OPTION_BADGE_PX))

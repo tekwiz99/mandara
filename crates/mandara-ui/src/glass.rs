@@ -576,6 +576,21 @@ pub fn recess(fill: Color, palette: &MandaraPalette) -> Color {
     if lies_on_glass(palette) { fill.with_alpha(RECESS) } else { fill }
 }
 
+/// What `fill`, the solid color of a game's piece or board, is on this
+/// palette: on glass it is stained glass.
+pub fn stained(fill: Color, palette: &MandaraPalette) -> Color {
+    if !lies_on_glass(palette) {
+        return fill;
+    }
+    let apart = ((fill.lightness() - palette.surface_base.lightness()).abs() / STAIN_SPAN).min(1.0);
+    fill.with_alpha(fill.alpha() * (STAIN.0 + (STAIN.1 - STAIN.0) * apart))
+}
+
+/// How dense [`stained`] glass is: as the surface, and this far in lightness
+/// from it, where its ink is picked for the color itself.
+const STAIN: (f32, f32) = (0.55, 0.88);
+const STAIN_SPAN: f32 = 0.5;
+
 /// How dense the shade of a [`recess`] is.
 const RECESS: f32 = 0.3;
 

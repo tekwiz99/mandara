@@ -519,6 +519,7 @@ impl Render for PassField {
             .border_color(if focused { accent.with_alpha(FIELD_FOCUS_BORDER_ALPHA).hsla() } else { palette.surface_container_high.hsla() })
             .when(focused, |el| el.shadow(vec![glow(accent.with_alpha(FIELD_FOCUS_GLOW.0), FIELD_FOCUS_GLOW.1, 0.0, 0.0)]))
             .cursor_text()
+            .lit_button(FIELD_H)
             .child(icon("lock", FIELD_ICON_PX, if focused { accent } else { palette.on_surface_variant }))
             .child(
                 div()
@@ -945,6 +946,7 @@ fn unlock_card(sheet: &UnlockSheet, field: &Entity<PassField>, m: &Shared, palet
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(ink.hsla())
         .when(sheet.busy, |el| el.opacity(BUSY_OPACITY))
+        .lit_button(BUTTON_H)
         .child(icon(if sheet.busy { "timer" } else { "lock-open" }, UNLOCK_ICON_PX, ink))
         .child(if sheet.busy { t("Unlocking…") } else { t("Unlock") })
         .on_click(move |_, _, cx| {

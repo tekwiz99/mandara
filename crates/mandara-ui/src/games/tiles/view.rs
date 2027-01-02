@@ -6,6 +6,7 @@
 //! arrows or WASD move, U or Ctrl+Z undoes, Escape lets go of the keyboard
 //! on the desktop. A drag with the mouse or a swipe with a finger moves too.
 
+use crate::components::glass::Lit as _;
 use std::time::Instant;
 
 use gpui::{
@@ -441,6 +442,7 @@ impl TilesView {
                 .bg(p.surface_container_high.hsla())
                 .hover(|st| st.opacity(HOVER_OPACITY))
                 .when(!enabled, |el| el.opacity(super::super::chrome::OFF_OPACITY))
+                .lit_button(s(BUTTON))
                 .child(icon(glyph, s(BUTTON) * crate::kit::metrics::icon_button_glyph(), p.on_surface_variant))
         };
         let can_undo = m.settings.undo && g.undo.is_some();
@@ -491,7 +493,8 @@ impl TilesView {
                 .top(px(y))
                 .size(px(size))
                 .rounded(px(radius * k))
-                .bg(bg.hsla())
+                .bg(crate::glass::stained(bg, p).hsla())
+                .lit(px(radius * k))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -584,6 +587,7 @@ impl TilesView {
                 .bg(if main { accent.hsla() } else { p.surface_container_high.hsla() })
                 .text_color(if main { accent.best_on(p.on_primary, p.on_surface).hsla() } else { p.on_surface.hsla() })
                 .hover(|st| st.opacity(HOVER_OPACITY))
+                .lit_button(s(CHIP_H))
                 .child(*text);
             self.offer(chip, *choice, look, cx)
         });

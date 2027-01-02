@@ -1367,6 +1367,7 @@ fn material_transport(ids: (&'static str, &'static str, &'static str), state: &M
                 .justify_center()
                 .cursor_pointer()
                 .hover(|s| s.opacity(PLAY_HOVER_OPACITY))
+                .lit_button(big)
                 .child(icon(if playing { "pause" } else { "play" }, big * SIDE_ICON_SHARE, accent.1))
                 .on_click(|_, _, cx| send(cx, MediaCommand::PlayPause)),
         )

@@ -889,6 +889,7 @@ fn row_shell(id: ElementId, height: f32, radius: f32, selected: bool, armed: boo
         .when(armed, |el| el.bg(warn.hsla()))
         .when(selected && !armed, |el| el.bg(sel.hsla()))
         .when(!selected && !armed, |el| el.hover(move |s| s.bg(hover.hsla())))
+        .lit_button(height)
 }
 
 /// Name line: name, optional count / owner / PID badges.

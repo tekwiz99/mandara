@@ -25,6 +25,7 @@
 // 7. Measure release builds before and after. Never give up speed for memory,
 //    never lose an update, and add no other memory allocator.
 
+use crate::components::glass::Lit as _;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -558,9 +559,7 @@ fn hero(state: &NetworkState, rates: &mut Rates, palette: &MandaraPalette, radiu
     };
     div()
         .h(px(HERO_H))
-        .rounded(px(radius))
-        .bg(oklab_gradient(HERO_ANGLE_DEG, bg_a, bg_b))
-        .shadow(panel_fx::rim(palette))
+        .ground(HERO_ANGLE_DEG, (bg_a, bg_b), radius, palette)
         .px(px(HERO_PAD_X_PX))
         .row()
         .items_center()

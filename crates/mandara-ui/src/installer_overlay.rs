@@ -24,6 +24,7 @@
 //! surface closes. [`drop_zone`] is the reusable "Drop to install" target.
 //! Reduce motion makes every spring jump (the spinner stops turning).
 
+use crate::components::glass::Lit as _;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, TAU};
@@ -1172,6 +1173,7 @@ impl InstallerOverlay {
                 .font_weight(FontWeight::SEMIBOLD)
                 .when(active, |el| el.bg(p.primary.hsla()).text_color(p.on_primary.hsla()))
                 .when(!active, |el| el.text_color(p.on_surface_variant.hsla()))
+                .lit_button(SEGMENT_H_PX)
                 .child(label)
                 .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| installer::set_choices(id, |c| c.on_duplicate = choice, cx)))
         });

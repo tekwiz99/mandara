@@ -7,6 +7,7 @@
 
 // AI agents: follow the rules for plugin code in docs/performance.md.
 
+use crate::components::glass::Lit as _;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -16,7 +17,7 @@ use gpui::{
     AnyElement, App, AppContext as _, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement, Pixels, SharedString, Size, StatefulInteractiveElement,
     Styled, Window, canvas, div, prelude::FluentBuilder as _, px, size, svg, uniform_list,
 };
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk, tn};
 use mandara_plugins::{PanelCx, PanelSpec};
 use mandara_services::jannah::catalog::{self, Item, ItemId, catalog};
@@ -648,10 +649,8 @@ fn hero(c: &Ctx, item: &Item, full: bool, place: Option<String>, window: &mut Wi
     div()
         .relative()
         .w_full()
-        .rounded(px(c.radius))
+        .ground(HERO_ANGLE_DEG, (bg_a, bg_b), c.radius, palette)
         .overflow_hidden()
-        .bg(oklab_gradient(HERO_ANGLE_DEG, bg_a, bg_b))
-        .shadow(rim(palette))
         // The faint lattice, fading downward.
         .child(svg().path(art::LATTICE_PATH).absolute().top_0().left_0().size(px(INNER_W)).text_color(g.with_alpha(alpha(LATTICE_ALPHA, palette)).hsla()))
         // Dawn light in the crown.
@@ -756,6 +755,7 @@ fn reference_row(c: &Ctx, item: &Item, meaning: Option<meanings::Meaning>, saved
         .font_weight(FontWeight::SEMIBOLD)
         .font_features(tabular_nums())
         .text_color(g.hsla())
+        .lit_button(CHIP_H)
         .child(div().truncate().child(chip_text(item)))
         .on_click(move |_, _, cx| {
             cx.write_to_clipboard(gpui::ClipboardItem::new_string(citation.clone()));
@@ -1134,6 +1134,7 @@ fn filter_chips(c: &Ctx, quran: bool) -> AnyElement {
             .font_weight(if active { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
             .when(active, |el| el.bg(g.with_alpha(alpha(CHIP_FILL, palette)).hsla()).text_color(g.hsla()))
             .when(!active, |el| el.bg(wash(WASH_SOFT, palette).hsla()).text_color(palette.on_surface_variant.hsla()))
+            .lit_button(CHIPS_H)
             .child(label)
             .on_click(move |_, _, cx| {
                 // A press that dragged the strip is not a pick.

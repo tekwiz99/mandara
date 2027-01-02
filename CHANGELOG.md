@@ -6,7 +6,8 @@ About → What's new shows it too.
 
 ## Unreleased
 
-A taskbar that knows its own display, with a menu on every app.
+A taskbar that knows its own display, with a menu on every app. And liquid glass
+all the way down to the cards and buttons.
 
 ### New
 
@@ -24,6 +25,20 @@ A taskbar that knows its own display, with a menu on every app.
 
 - **Taskbar buttons reach the edge of the screen.** They take clicks over the
   whole depth of the bar, so you can throw the pointer to the edge and click.
+- **Glass down to the last button.** In Liquid glass, the cards, header cards, tiles,
+  chips and buttons of every panel are now panes of glass that catch the light: the
+  clock, network, prayer times, games, screenshots, radio, containers and the main
+  menu among them.
+- **Password and permission dialogs in glass.** So are the windows that ask for your
+  password, a Wi-Fi key, a Bluetooth code or a plugin's permission.
+- **A roomier note editor.** Writing on a sticky note or to-do list on the desktop
+  fills the whole card.
+
+### Fixed
+
+- **Notes wrap to their card.** A long line on a sticky note goes on in the next
+  one, however small the card is, and a word too long for a line is broken. To-dos,
+  events, game names and headlines on the desktop wrap as well.
 
 ## 0.93.1 — 2027-01-02
 

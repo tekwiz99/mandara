@@ -34,6 +34,7 @@
 // 7. Measure release builds before and after. Never give up speed for memory,
 //    never lose an update, and add no other memory allocator.
 
+use crate::components::glass::Lit as _;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -55,7 +56,6 @@ use super::extras::{Flash, toast};
 use super::model_view;
 use super::panel_fx::{
     ANGLE_DIAGONAL_DEG, header_h, PanelShape, ViewSet, alpha, empty_state, header, partner, pill_button, readable, rows_list,
-    rim,
 };
 use crate::bidi::Bidi as _;
 use crate::style::DisplayText as _;
@@ -603,9 +603,7 @@ fn hero(repos: usize, dirty: usize, unpushed: usize, scanned: bool, palette: &Ma
     let quiet = palette.on_surface;
     div()
         .h(px(HERO_H))
-        .rounded(px(radius))
-        .bg(oklab_gradient(HERO_ANGLE_DEG, bg_a, bg_b))
-        .shadow(rim(palette))
+        .ground(HERO_ANGLE_DEG, (bg_a, bg_b), radius, palette)
         .px(px(HERO_PAD_X_PX))
         .row()
         .items_center()

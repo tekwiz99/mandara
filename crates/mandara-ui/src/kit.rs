@@ -2,6 +2,7 @@
 //! Soft radii everywhere, no hard outlines: depth comes from tonal surfaces
 //! and 8 % state layers (hover) rather than borders.
 
+use crate::components::glass::Lit as _;
 use crate::bidi::Bidi as _;
 
 use gpui::{
@@ -250,7 +251,8 @@ pub fn tile_as(
         // Icon then label in reading order (mirrored right to left).
         .row()
         .items_center()
-        .gap(px(tokens::SM + metrics::NUDGE));
+        .gap(px(tokens::SM + metrics::NUDGE))
+        .lit_button(metrics::tile_h());
     // A tile that morphs clips the wave further, to its own moving corners.
     crate::components::ripple::feedback(el, id, radius, fg)
         .map(|el| match badge {

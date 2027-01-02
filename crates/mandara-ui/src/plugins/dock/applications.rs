@@ -21,6 +21,7 @@
 
 // AI agents: follow the rules for plugin code in docs/performance.md.
 
+use crate::components::glass::Lit as _;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::path::PathBuf;
@@ -602,6 +603,7 @@ impl Render for AppsGrid {
                 .text_size(px(text::body_s()))
                 .when(on, |el| el.bg(accent.hsla()).text_color(accent.best_on(Color::hex("#ffffff"), Color::hex("#101010")).hsla()).font_weight(FontWeight::SEMIBOLD))
                 .when(!on, |el| el.bg(wash(WASH_SOFT, &palette).hsla()).hover(|st| st.bg(palette.on_surface.with_alpha(HOVER_ALPHA).hsla())))
+                .lit_button(CHIPS_H)
                 .child(label)
         };
         let strip = self.chips.clone();

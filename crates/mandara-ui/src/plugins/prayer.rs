@@ -33,6 +33,7 @@
 // 7. Measure release builds before and after. Never give up speed for memory,
 //    never lose an update, and add no other memory allocator.
 
+use crate::components::glass::Lit as _;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
@@ -40,7 +41,7 @@ use std::time::Duration;
 use chrono::{Datelike, Local, NaiveDate, NaiveDateTime, NaiveTime, Offset as _, TimeDelta, Timelike};
 use gpui::{AnyElement, App, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::FluentBuilder as _, px, size};
 use mandara_config::ShellConfig;
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{Lang, t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::prayer::{self, AsrSchool, Location, Method, Prayer, PrayerTimes};
@@ -53,7 +54,7 @@ use crate::bidi::Bidi as _;
 use crate::style::DisplayText as _;
 use super::panel_fx::{
     Cached, header_chip_px, header_h, PanelShape, SMALL_ICON_PX, dot_ring, glass_card, glow, icon_chip, partner,
-    percent_text, readable, redraw_in, rim,
+    percent_text, readable, redraw_in,
 };
 use crate::fonts::{fonts, tabular_nums};
 use crate::icons::icon;
@@ -688,10 +689,8 @@ fn hero(day: &Day, txt: &Texts, clock: SharedString, palette: &MandaraPalette, a
     div()
         .relative()
         .h(px(HERO_H))
-        .rounded(px(radius))
+        .ground(HERO_ANGLE_DEG, (bg_a, bg_b), radius, palette)
         .overflow_hidden()
-        .bg(oklab_gradient(HERO_ANGLE_DEG, bg_a, bg_b))
-        .shadow(rim(palette))
         .child(
             div()
                 .absolute()

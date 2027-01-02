@@ -12,6 +12,7 @@
 //! switches flag mode, U takes a losing click back, N starts a new game: the
 //! arrows and Enter pick its level.
 
+use crate::components::glass::Lit as _;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Instant;
@@ -477,6 +478,8 @@ impl MinesView {
         let mut font = gpui::font(crate::fonts::fonts(cx).ui.clone());
         font.weight = FontWeight::BOLD;
         let idle = g.over() || self.choosing;
+        // On glass a veil over the plate, which lets its own glass through.
+        let over = |share: f32| if crate::glass::lies_on_glass(p) { p.on_surface.with_alpha(share) } else { plate.mix(p.on_surface, share) }.hsla();
         // Nothing shows through the card over the field.
         let painting = (!self.choosing).then(|| Painting {
             layout: self.layout,
@@ -484,8 +487,8 @@ impl MinesView {
             hover: self.hover.filter(|_| !idle),
             pressed: m.laying.or(self.pressed).filter(|_| !idle),
             cursor: self.cursor.filter(|_| !idle),
-            closed: plate.mix(p.on_surface, CLOSED_ALPHA).hsla(),
-            lit: plate.mix(p.on_surface, HOVER_ALPHA).hsla(),
+            closed: over(CLOSED_ALPHA),
+            lit: over(HOVER_ALPHA),
             accent: look.accent.hsla(),
             flag: mandara_theme::catalog::ensure_contrast(p.urgent_coral, plate, 3.0).hsla(),
             ink: p.on_surface.hsla(),
@@ -599,7 +602,7 @@ impl MinesView {
             .h(px(h + 2.0 * look.s(FIELD_PAD)))
             .flex()
             .justify_center()
-            .child(div().p(look.px(FIELD_PAD)).rounded(look.px(FIELD_RADIUS)).when(!self.choosing, |el| el.bg(plate.hsla())).child(field))
+            .child(div().p(look.px(FIELD_PAD)).rounded(look.px(FIELD_RADIUS)).when(!self.choosing, |el| el.bg(crate::glass::stained(plate, p).hsla()).lit_card()).child(field))
             .when(m.preparing && !self.choosing, |el| {
                 // A quiet word over the field while it is worked out.
                 let word = div().px(look.px(PAD)).py(look.px(tokens::SM)).rounded_full().bg(crate::glass::opaque(p.surface_container, p).hsla()).child(look.line(t("Preparing…")));
