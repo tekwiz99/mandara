@@ -614,6 +614,8 @@ pub fn content_key(w: &DesktopWidget) -> u64 {
             &w.id,
             w.enabled,
             cache_key::debug(&w.kind),
+            // (It takes the room this one has.)
+            w.plain.as_ref().map(|plain| cache_key::debug(&plain.kind)),
             cache_key::debug(&place.anchor),
         ),
         (
@@ -3296,6 +3298,7 @@ impl PreviewLayer {
 #[allow(clippy::too_many_arguments)]
 pub fn preview_layer(
     w: &DesktopWidget,
+    material: bool,
     size: (u32, u32),
     safe: Insets,
     fonts: &FontNames,
@@ -3303,7 +3306,7 @@ pub fn preview_layer(
     tone: Option<&image::RgbImage>,
     text: &mut TextPainter,
 ) -> Option<(image::RgbaImage, PreviewLayer)> {
-    let scene = gallery::small_scene(w, palette, size.0.max(size.1));
+    let scene = gallery::small_scene(w, material, palette, size.0.max(size.1));
     let sampler = matches!(w.kind, WidgetKind::Monitor(_)).then(sysmon::Sampler::pictured);
     layer_over(
         w,
@@ -3607,7 +3610,7 @@ pub(super) mod tests {
         let fonts = FontNames::default();
         let mut brightness = |level: u8| {
             let tone = image::RgbImage::from_pixel(16, 9, image::Rgb([level; 3]));
-            let (picture, geom) = preview_layer(&w, (640, 360), Insets::default(), &fonts, &mandara_theme::engine::default_palette(true), Some(&tone), &mut text).expect("a clock paints");
+            let (picture, geom) = preview_layer(&w, false, (640, 360), Insets::default(), &fonts, &mandara_theme::engine::default_palette(true), Some(&tone), &mut text).expect("a clock paints");
             assert_eq!(geom.ground(&w.place, (640.0, 360.0), &tone).to_rgba8()[0], level);
             let solid: Vec<u32> = picture.pixels().filter(|p| p.0[3] > 200).map(|p| u32::from(p.0[1])).collect();
             assert!(!solid.is_empty());

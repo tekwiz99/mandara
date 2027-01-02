@@ -157,9 +157,11 @@ pub fn shapes_layout(w: &WeatherWidget, s: &WeatherStrings, l: &Lingo, units: ma
     let d = within(w.disc, ranges::DISC_PX, ranges::DISC_DEFAULT_PX) * k;
     let small = d * SHAPES_SMALL;
     let over = small * SHAPES_OVER;
-    let width = d + small - over;
-    // The small one is at the line's end.
-    let big_x = if s.rtl { small - over } else { 0.0 };
+    let low = s.today.map(|(low, _)| low).filter(|low| low.is_finite());
+    // The small one is at the line's end, if there is a low to show.
+    let beside = if low.is_some() { small - over } else { 0.0 };
+    let width = d + beside;
+    let big_x = if s.rtl { beside } else { 0.0 };
     let shape = super::layout::badge_shape();
     let mut marks = vec![Mark::new(MarkKind::Shaped { x: big_x, y: 0.0, w: d, h: d, shape, width: 0.0 }, InkRole::Accent)];
     let centred = |text: String, st: super::layout::TextStyle, c: (f32, f32), ink: InkRole, m: &mut dyn Measure| {
@@ -170,7 +172,7 @@ pub fn shapes_layout(w: &WeatherWidget, s: &WeatherStrings, l: &Lingo, units: ma
     let icon = d * SHAPES_ICON;
     marks.push(Mark::new(MarkKind::Icon { name: s.icon, x: mid - icon / 2.0, y: d * SHAPES_ICON_AT, size: icon }, InkRole::OnAccent));
     marks.push(centred(s.temp.clone(), style(w.look.font, d * SHAPES_TEMP, face::BOLD), (mid, d * SHAPES_TEMP_AT), InkRole::OnAccent, m));
-    if let Some((low, _)) = s.today.filter(|(low, _)| low.is_finite()) {
+    if let Some(low) = low {
         let (x, y) = (if s.rtl { 0.0 } else { width - small }, d - small);
         let c = (x + small / 2.0, y + small / 2.0);
         // (The plate's colour, tinted: it shows on a plate and off one.)

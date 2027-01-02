@@ -36,9 +36,9 @@ pub(super) fn sample_scene(widget: &DesktopWidget, palette: &MandaraPalette, cov
 
 /// The same for a desktop `frame_px` large that is painted on the UI
 /// thread: with a pet's small picture, and a cover no larger than it is there.
-pub(super) fn small_scene(widget: &DesktopWidget, palette: &MandaraPalette, frame_px: u32) -> WidgetScene {
+pub(super) fn small_scene(widget: &DesktopWidget, material: bool, palette: &MandaraPalette, frame_px: u32) -> WidgetScene {
     let pet = if let WidgetKind::Pet(pet) = &widget.kind { info::pet(pet, 0) } else { None };
-    sample_scene_of(widget, palette, crate::m3::on(), frame_px / COVER_OF_FRAME, pet)
+    sample_scene_of(widget, palette, material, frame_px / COVER_OF_FRAME, pet)
 }
 
 /// The same in Material's colours or not, with a pet already drawn.
@@ -106,7 +106,7 @@ fn visible_layout(mut laid: super::Laid) -> super::Laid {
 /// Measure the widget, fit its vector layout, then paint once. Enlarging a
 /// tiny bitmap after painting would enlarge its pixels and glyph edges too.
 pub fn thumbnail(widget: &DesktopWidget, size: (u32, u32), fonts: &FontNames, palette: &MandaraPalette, text: &mut TextPainter) -> Option<image::RgbaImage> {
-    thumbnail_of(widget, None, size, fonts, palette, text)
+    thumbnail_of(widget, crate::m3::on(), None, size, fonts, palette, text)
 }
 
 /// Draws the pet of `widget` for its [`thumbnail_of`] `size`; `None` when
@@ -117,8 +117,9 @@ pub fn pet_for(widget: &DesktopWidget, size: (u32, u32)) -> Option<impl FnOnce()
     Some(move || info::pet(&pet, size.0.max(size.1)))
 }
 
-/// [`thumbnail`] with the drawing [`pet_for`] made.
-pub fn thumbnail_of(widget: &DesktopWidget, pet: Option<super::pets::Drawn>, size: (u32, u32), fonts: &FontNames, palette: &MandaraPalette, text: &mut TextPainter) -> Option<image::RgbaImage> {
+/// [`thumbnail`] with the drawing [`pet_for`] made, for a desktop that is in
+/// Material 3 or not (`material`), whatever this process is in.
+pub fn thumbnail_of(widget: &DesktopWidget, material: bool, pet: Option<super::pets::Drawn>, size: (u32, u32), fonts: &FontNames, palette: &MandaraPalette, text: &mut TextPainter) -> Option<image::RgbaImage> {
     let mut widget = widget.clone();
     widget.place.anchor = Anchor::Center;
     widget.place.x = 0.0;
@@ -126,7 +127,7 @@ pub fn thumbnail_of(widget: &DesktopWidget, pet: Option<super::pets::Drawn>, siz
     widget.place.scale = 1.0;
     widget.place.displays.clear();
     info::prepare(&mut widget);
-    let scene = sample_scene_of(&widget, palette, crate::m3::on(), size.0.max(size.1), pet);
+    let scene = sample_scene_of(&widget, palette, material, size.0.max(size.1), pet);
     let sampler = matches!(widget.kind, WidgetKind::Monitor(_)).then(super::sysmon::Sampler::pictured);
     let [r, g, b, _] = palette.surface_dim.to_rgba8();
     let tone = image::RgbImage::from_pixel(1, 1, image::Rgb([r, g, b]));

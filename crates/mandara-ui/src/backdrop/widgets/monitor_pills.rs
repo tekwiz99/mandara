@@ -174,7 +174,8 @@ pub fn pills(w: &MonitorWidget, lines: &[MonitorLine], k: f32, rtl: bool, m: &mu
             y += h + gap;
             continue;
         }
-        if let Some(history) = lines.get(at).filter(|next| next.graph.is_some() && level(l).is_some()) {
+        let own = |next: &&MonitorLine| next.graph.is_some() && (l.row, next.row) == (Some(MonitorRow::Cpu), Some(MonitorRow::CpuGraph));
+        if let Some(history) = lines.get(at).filter(own).filter(|_| level(l).is_some()) {
             close(&mut y, &mut open);
             pill(l, Some(history), (0.0, y, full, px(WIDE_H)), w, k, rtl, &mut marks, m);
             y += px(WIDE_H) + gap;
@@ -251,6 +252,14 @@ mod tests {
 
     fn boxes(c: &Composition) -> Vec<(f32, f32, f32, f32)> {
         c.marks.iter().filter(|m| m.ink == InkRole::Plate).map(Mark::bounds).collect()
+    }
+
+    #[test]
+    fn a_history_is_only_part_of_its_own_reading() {
+        let disk = MonitorLine { row: Some(MonitorRow::Disk), label: "Disk".into(), value: "40%".into(), share: Some(0.4), ..Default::default() };
+        let net = MonitorLine { row: Some(MonitorRow::NetGraph), graph: Some((vec![0.2, 0.9], None)), ..Default::default() };
+        let c = pills(&MonitorWidget::default(), &[disk, net], 1.0, false, &mut Fixed);
+        assert_eq!(boxes(&c).len(), 2);
     }
 
     #[test]

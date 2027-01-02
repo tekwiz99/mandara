@@ -2933,18 +2933,6 @@ impl Render for StudioView {
         self.fold_keys.clear();
         // A plugin's page says who added it where Studio's say what they are for.
         let mut plugin_subtitle: Option<SharedString> = None;
-        // Material heads a page with its icon on a shape.
-        let badge = mandara_ui::m3::on().then(|| {
-            use mandara_ui::{components::shapes::Shape, m3};
-            let icon = if !self.query.is_empty() {
-                "search"
-            } else if self.plugin_page.is_some() {
-                Section::Plugins.icon()
-            } else {
-                self.section.icon()
-            };
-            m3::badge(Shape::Cookie, PAGE_BADGE_PX, m3::Tone::primary(&p), icon)
-        });
         let (title, body) = if !self.query.is_empty() {
             let q = self.query.clone();
             // Only rows that will show: a match owned by a plugin that is
@@ -3068,6 +3056,19 @@ impl Render for StudioView {
             };
             (self.section.label(), body)
         };
+        // Material heads a page with its icon on a shape.
+        // (A plugin's page that is gone has left for another by now.)
+        let badge = mandara_ui::m3::on().then(|| {
+            use mandara_ui::{components::shapes::Shape, m3};
+            let icon = if !self.query.is_empty() {
+                "search"
+            } else if self.plugin_page.is_some() {
+                Section::Plugins.icon()
+            } else {
+                self.section.icon()
+            };
+            m3::badge(Shape::Cookie, PAGE_BADGE_PX, m3::Tone::primary(&p), icon)
+        });
 
         let subtitle = self
             .query
